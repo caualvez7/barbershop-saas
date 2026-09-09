@@ -304,7 +304,7 @@ export default function DashboardLayout({ children }) {
             {/* User Profile Footer */}
             <div className={`p-4 border-t ${styles.profileFooter}`}>
               <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} gap-3`}>
-                <div className="flex items-center gap-2.5 min-w-0">
+                <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity" title="Ir para o Dashboard">
                   <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-700 flex items-center justify-center text-xs font-bold text-white border border-amber-400/20 shadow-md flex-shrink-0">
                     {barbershop?.name ? barbershop.name.charAt(0) : 'A'}
                   </div>
@@ -314,11 +314,11 @@ export default function DashboardLayout({ children }) {
                         {barbershop?.name || 'Carregando...'}
                       </p>
                       <p className={`text-[10px] font-mono tracking-wider uppercase leading-none mt-0.5 ${styles.profileFooterPlan}`}>
-                        {barbershop?.plan === 'premium' ? 'Plano VIP' : 'Plano Básico'}
+                        Plano {barbershop?.plan === 'studio' || barbershop?.plan === 'premium' ? 'Studio' : barbershop?.plan === 'pro' || barbershop?.plan === 'plus' ? 'Pro' : 'Starter'}
                       </p>
                     </div>
                   )}
-                </div>
+                </Link>
                 {!collapsed && (
                   <button 
                     onClick={handleLogout}
@@ -474,11 +474,11 @@ export default function DashboardLayout({ children }) {
                 </Link>
 
                 {/* User profile avatar */}
-                <div className={`w-8 h-8 rounded-xl cursor-pointer ${styles.avatarContainer}`}>
+                <Link href="/dashboard" className={`w-8 h-8 rounded-xl cursor-pointer ${styles.avatarContainer}`} title="Ir para o Dashboard">
                   <div className={`w-full h-full rounded-[11px] flex items-center justify-center text-xs font-semibold ${styles.avatarInner}`}>
                     {barbershop?.name ? barbershop.name.charAt(0) : 'A'}
                   </div>
-                </div>
+                </Link>
               </div>
             </header>
 
@@ -538,9 +538,14 @@ export default function DashboardLayout({ children }) {
                 className={`fixed top-0 bottom-0 left-0 w-64 border-r z-50 md:hidden flex flex-col p-6 shadow-2xl ${styles.drawer}`}
               >
                 <div className="flex items-center justify-between mb-8">
-                  <span className="font-bold text-lg bg-gradient-to-r from-amber-500 to-yellow-500 bg-clip-text text-transparent">
+                  <Link 
+                    href="/dashboard" 
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="font-bold text-lg bg-gradient-to-r from-amber-500 to-yellow-500 bg-clip-text text-transparent hover:opacity-90 transition-opacity"
+                    title="Ir para o Dashboard"
+                  >
                     BarberShopBR
-                  </span>
+                  </Link>
                   <button 
                     onClick={() => setMobileMenuOpen(false)}
                     className={`p-1 rounded-lg ${
@@ -576,7 +581,12 @@ export default function DashboardLayout({ children }) {
 
                 {/* Drawer footer profile */}
                 <div className={`border-t pt-4 flex items-center justify-between mt-auto ${isDark ? 'border-zinc-900' : 'border-zinc-200'}`}>
-                  <div className="flex items-center gap-2 min-w-0">
+                  <Link 
+                    href="/dashboard" 
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 min-w-0 hover:opacity-80 transition-opacity"
+                    title="Ir para o Dashboard"
+                  >
                     <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 to-amber-700 flex items-center justify-center text-xs font-bold text-white border border-amber-400/20 flex-shrink-0">
                       {barbershop?.name ? barbershop.name.charAt(0) : 'A'}
                     </div>
@@ -585,10 +595,10 @@ export default function DashboardLayout({ children }) {
                         {barbershop?.name || 'Minha Barbearia'}
                       </p>
                       <p className={`text-[10px] mt-0.5 ${styles.profileFooterPlan}`}>
-                        {barbershop?.plan === 'premium' ? 'Plano VIP' : 'Plano Básico'}
+                        Plano {barbershop?.plan === 'studio' || barbershop?.plan === 'premium' ? 'Studio' : barbershop?.plan === 'pro' || barbershop?.plan === 'plus' ? 'Pro' : 'Starter'}
                       </p>
                     </div>
-                  </div>
+                  </Link>
                   <button 
                     onClick={handleLogout}
                     className={`p-1.5 rounded-lg ${styles.profileButton}`}

@@ -21,6 +21,8 @@ import {
   DollarSign, 
   AlertTriangle 
 } from 'lucide-react'
+import { getPlanFeatures, canAddService } from '../../../lib/plan-features.js'
+import PlanUpgradeModal from '../../components/PlanUpgradeModal.jsx'
 
 export default function ServicesPage() {
   const router = useRouter()
@@ -47,6 +49,7 @@ export default function ServicesPage() {
   const [serviceToDelete, setServiceToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [toast, setToast] = useState({ message: '', type: 'error' })
+  const [upgradeModal, setUpgradeModal] = useState({ open: false, reason: '', targetPlan: 'pro' })
 
   // Carregar serviços e dados da barbearia
   const loadData = useCallback(async () => {
@@ -81,10 +84,15 @@ export default function ServicesPage() {
     loadData()
   }, [barbershop, layoutLoading, loadData, router])
 
-  // Abrir modal de criação
+  // Abrir modal de criação — com gate de plano
   const openCreateModal = () => {
-    if (barbershop?.plan === 'basic' && services.length >= 3) {
-      setToast({ message: 'Limite do plano básico atingido! Remova um serviço ou faça upgrade de plano.', type: 'warning' })
+    const planFeatures = getPlanFeatures(barbershop?.plan)
+    if (!canAddService(barbershop?.plan, services.length)) {
+      setUpgradeModal({
+        open: true,
+        targetPlan: planFeatures.upgradeTo || 'pro',
+        reason: `Seu plano ${planFeatures.label} permite no máximo ${planFeatures.maxServices} serviço${planFeatures.maxServices > 1 ? 's' : ''}. Faça upgrade para o plano Pro e tenha serviços ilimitados.`,
+      })
       return
     }
     setModalMode('create')
@@ -590,6 +598,13 @@ export default function ServicesPage() {
         message={toast.message} 
         type={toast.type} 
         onClose={() => setToast({ message: '', type: 'error' })} 
+      />
+      <PlanUpgradeModal
+        isOpen={upgradeModal.open}
+        onClose={() => setUpgradeModal(prev => ({ ...prev, open: false }))}
+        reason={upgradeModal.reason}
+        targetPlan={upgradeModal.targetPlan}
+        currentPlan={barbershop?.plan}
       />
     </DashboardLayout>
   )

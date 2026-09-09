@@ -293,10 +293,10 @@ export default function ClientLandingPage() {
           O endereço solicitado não pertence a nenhuma barbearia ativa em nosso sistema.
         </p>
         <button
-          onClick={() => router.push('/')}
+          onClick={() => router.push('/dashboard')}
           className="mt-6 px-5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-full text-xs font-semibold text-zinc-300 hover:bg-zinc-800 transition-all cursor-pointer"
         >
-          Voltar para Home
+          Ir para o Dashboard
         </button>
       </div>
     )
@@ -324,10 +324,14 @@ export default function ClientLandingPage() {
         {/* HEADER / NAVBAR */}
         <header className="fixed top-0 left-0 w-full z-[999] border-b border-white/[0.03] bg-black/60 backdrop-blur-xl transition-all duration-300 px-6 py-4 md:px-12 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="font-serif-lux text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-1.5">
+            <button
+              onClick={() => router.push(`/barber/${slug}/scheduling`)}
+              className="font-serif-lux text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-1.5 bg-transparent border-none cursor-pointer hover:opacity-90 transition-opacity"
+              title="Dashboard Cliente"
+            >
               <Sparkles size={16} className="text-amber-500 animate-pulse" />
               <span>{shop.name}</span>
-            </span>
+            </button>
           </div>
 
           {/* Links Internos (Desktop) */}

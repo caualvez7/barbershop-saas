@@ -56,6 +56,18 @@ export default function ClientAuthPage() {
         return 
       }
       setShop(data)
+
+      // Se já estiver logado, redireciona direto para o dashboard cliente
+      try {
+        const { data: { user } } = await supabase.auth.getUser()
+        if (user) {
+          router.push(`/barber/${slug}/scheduling`)
+          return
+        }
+      } catch (err) {
+        // Ignora erro de checagem de sessão
+      }
+
       setLoading(false)
     }
     loadShop()
@@ -140,7 +152,7 @@ export default function ClientAuthPage() {
         return 
       }
 
-      router.push(`/barber/${slug}/plans`)
+      router.push(`/barber/${slug}/scheduling`)
     } catch (err) {
       setError('Ocorreu um erro ao realizar o login.')
       setActionLoading(false)
@@ -201,8 +213,9 @@ export default function ClientAuthPage() {
         {/* HEADER / NAVBAR */}
         <header className="fixed top-0 left-0 w-full z-50 border-b border-white/[0.03] bg-black/60 backdrop-blur-xl px-6 py-4 md:px-12 flex items-center justify-between">
           <button
-            onClick={() => router.push(`/barber/${slug}`)}
+            onClick={() => router.push(`/barber/${slug}/scheduling`)}
             className="font-serif-lux text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-1.5 bg-transparent border-none cursor-pointer hover:opacity-90 transition-opacity"
+            title="Dashboard Cliente"
           >
             <Sparkles size={16} className="text-amber-500 animate-pulse" />
             <span>{shop.name}</span>

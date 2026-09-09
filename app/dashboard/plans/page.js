@@ -20,6 +20,8 @@ import {
   Scissors
 } from 'lucide-react'
 import './plans.css'
+import { getPlanFeatures } from '../../../lib/plan-features.js'
+import PlanUpgradeModal from '../../components/PlanUpgradeModal.jsx'
 
 export default function PlansPage() {
   const router = useRouter()
@@ -45,6 +47,7 @@ export default function PlansPage() {
   const [planToDelete, setPlanToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [toast, setToast] = useState({ message: '', type: 'error' })
+  const [upgradeModal, setUpgradeModal] = useState({ open: false, reason: '', targetPlan: 'studio' })
 
   // Carregar dados
   const loadData = useCallback(async () => {
@@ -106,8 +109,17 @@ export default function PlansPage() {
     }))
   }
 
-  // Abrir modal de criação
+  // Abrir modal de criação — com gate de plano
   const openCreateModal = () => {
+    const planFeatures = getPlanFeatures(shop?.plan)
+    if (!planFeatures.hasClientPlans) {
+      setUpgradeModal({
+        open: true,
+        targetPlan: 'studio',
+        reason: 'O Clube de Assinaturas para clientes é um recurso exclusivo do plano Studio. Faça upgrade e comece a fidelizar seus clientes com planos mensais recorrentes.',
+      })
+      return
+    }
     setName('')
     setPrice('')
     setSelectedServices({})
@@ -742,6 +754,13 @@ export default function PlansPage() {
         message={toast.message} 
         type={toast.type} 
         onClose={() => setToast({ message: '', type: 'error' })} 
+      />
+      <PlanUpgradeModal
+        isOpen={upgradeModal.open}
+        onClose={() => setUpgradeModal(prev => ({ ...prev, open: false }))}
+        reason={upgradeModal.reason}
+        targetPlan={upgradeModal.targetPlan}
+        currentPlan={shop?.plan}
       />
     </DashboardLayout>
   )

@@ -26,6 +26,8 @@ import {
   UserCheck,
   UserMinus
 } from 'lucide-react'
+import { getPlanFeatures, canAddBarber } from '../../../lib/plan-features.js'
+import PlanUpgradeModal from '../../components/PlanUpgradeModal.jsx'
 
 export default function BarbersPage() {
   const router = useRouter()
@@ -62,6 +64,7 @@ export default function BarbersPage() {
   const [barberToDelete, setBarberToDelete] = useState(null)
   const [deleting, setDeleting] = useState(false)
   const [toast, setToast] = useState({ message: '', type: 'error' })
+  const [upgradeModal, setUpgradeModal] = useState({ open: false, reason: '', targetPlan: 'pro' })
 
   // Erros de Validação
   const [validationErrors, setValidationErrors] = useState({})
@@ -198,8 +201,18 @@ export default function BarbersPage() {
     return publicUrl
   }
 
-  // Abrir modal de criação
+  // Abrir modal de criação — com gate de plano
   const openCreateModal = () => {
+    const activeBarbers = barbers.filter(b => b.active !== false)
+    const planFeatures = getPlanFeatures(barbershop?.plan)
+    if (!canAddBarber(barbershop?.plan, activeBarbers.length)) {
+      setUpgradeModal({
+        open: true,
+        targetPlan: planFeatures.upgradeTo || 'pro',
+        reason: `Seu plano ${planFeatures.label} permite no máximo ${planFeatures.maxBarbers} barbeiro${planFeatures.maxBarbers > 1 ? 's' : ''} ativo${planFeatures.maxBarbers > 1 ? 's' : ''}. Faça upgrade para cadastrar mais profissionais.`,
+      })
+      return
+    }
     setModalMode('create')
     setCurrentBarberId(null)
     setFullName('')
@@ -1040,6 +1053,13 @@ export default function BarbersPage() {
         message={toast.message} 
         type={toast.type} 
         onClose={() => setToast({ message: '', type: 'error' })} 
+      />
+      <PlanUpgradeModal
+        isOpen={upgradeModal.open}
+        onClose={() => setUpgradeModal(prev => ({ ...prev, open: false }))}
+        reason={upgradeModal.reason}
+        targetPlan={upgradeModal.targetPlan}
+        currentPlan={barbershop?.plan}
       />
     </DashboardLayout>
   )

@@ -26,6 +26,8 @@ import {
   XCircle,
   ExternalLink
 } from 'lucide-react'
+import { getPlanFeatures } from '../../../lib/plan-features.js'
+import PlanUpgradeModal from '../../components/PlanUpgradeModal.jsx'
 
 // Imagens padrão premium do Unsplash para facilitar o cadastro
 const IMAGE_PRESETS = [
@@ -69,6 +71,7 @@ export default function ProductsPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [salesActionLoading, setSalesActionLoading] = useState({})
   const [toast, setToast] = useState({ message: '', type: 'error' })
+  const [upgradeModal, setUpgradeModal] = useState({ open: false, reason: '', targetPlan: 'pro' })
 
   // Garantir montagem limpa
   const isMountedRef = useRef(true)
@@ -152,8 +155,17 @@ export default function ProductsPage() {
     loadData()
   }, [loadData])
 
-  // Abrir modal de criação
+  // Abrir modal de criação — com gate de plano
   const openCreateModal = () => {
+    const planFeatures = getPlanFeatures(barbershop?.plan)
+    if (!planFeatures.hasProducts) {
+      setUpgradeModal({
+        open: true,
+        targetPlan: 'pro',
+        reason: 'O módulo de Produtos está disponível a partir do plano Pro. Faça upgrade para cadastrar e vender produtos na sua barbearia.',
+      })
+      return
+    }
     setModalMode('create')
     setCurrentProductId(null)
     setName('')
@@ -862,6 +874,13 @@ export default function ProductsPage() {
         message={toast.message} 
         type={toast.type} 
         onClose={() => setToast({ message: '', type: 'error' })} 
+      />
+      <PlanUpgradeModal
+        isOpen={upgradeModal.open}
+        onClose={() => setUpgradeModal(prev => ({ ...prev, open: false }))}
+        reason={upgradeModal.reason}
+        targetPlan={upgradeModal.targetPlan}
+        currentPlan={barbershop?.plan}
       />
     </DashboardLayout>
   )

@@ -21,9 +21,12 @@ function RegisterContent() {
   const [registered, setRegistered] = useState(false)
 
   const planLabels = { 
-    basic: 'Plano Básico — R$29/mês', 
-    plus: 'Plano Profissional — R$49/mês', 
-    premium: 'Plano Premium — R$79/mês' 
+    starter: 'Plano Starter — R$39/mês', 
+    pro: 'Plano Pro — R$69/mês', 
+    studio: 'Plano Studio — R$119/mês', 
+    basic: 'Plano Starter — R$39/mês', 
+    plus: 'Plano Pro — R$69/mês', 
+    premium: 'Plano Studio — R$119/mês' 
   }
 
   const generateSlug = (name) =>
@@ -79,9 +82,11 @@ function RegisterContent() {
     const baseSlug = generateSlug(barbershopName)
     const slug = await getUniqueSlug(baseSlug)
 
+    const normalizedPlan = { basic: 'starter', plus: 'pro', premium: 'studio' }[plan] || plan
+
     const { error: insertError } = await supabase
       .from('barbershops')
-      .insert({ name: barbershopName, owner_name: ownerName, user_id: user.id, plan, slug })
+      .insert({ name: barbershopName, owner_name: ownerName, user_id: user.id, plan: normalizedPlan, slug })
 
     if (insertError) {
       setError(insertError.message)

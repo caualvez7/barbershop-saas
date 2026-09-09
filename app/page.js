@@ -629,23 +629,23 @@ export default function Home() {
           {/* Plans Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto items-stretch">
             
-            {/* Plan 1 - Basic */}
+            {/* Plan 1 - Starter */}
             <div className="p-8 rounded-2xl border border-zinc-800 bg-zinc-950/40 backdrop-blur-md flex flex-col justify-between hover:border-zinc-700/80 transition-all duration-300">
               <div>
-                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Básico</p>
+                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Starter</p>
                 <div className="flex items-baseline gap-1 mb-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 29</span>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 39</span>
                   <span className="text-xs text-zinc-500 font-light">/mês</span>
                 </div>
-                <p className="text-[11px] text-zinc-400 mb-6 font-light">Essencial para barbeiros autônomos iniciando no digital.</p>
+                <p className="text-[11px] text-zinc-400 mb-6 font-light">Essencial para barbearias pequenas e profissionais autônomos.</p>
                 <hr className="border-zinc-800 mb-6" />
                 <ul className="space-y-3.5 mb-8">
                   {[
-                    'Página pública de agendamento',
-                    'Até 3 serviços cadastrados',
-                    'Agendamento online 24h',
-                    'Painel de controle básico',
-                    'Suporte via e-mail'
+                    'Até 2 barbeiros cadastrados',
+                    'Até 5 serviços cadastrados',
+                    'Página pública de agendamento 24h',
+                    'Dashboard de agendamentos diários',
+                    'Suporte por e-mail'
                   ].map((feat, idx) => (
                     <li key={idx} className="flex items-center gap-2.5 text-xs text-zinc-400 font-light">
                       <Check className="w-3.5 h-3.5 text-amber-500/80 flex-shrink-0" />
@@ -655,33 +655,34 @@ export default function Home() {
                 </ul>
               </div>
               <button 
-                onClick={() => document.getElementById('demonstracao')?.scrollIntoView({ behavior: 'smooth' })}
-                className="w-full py-3 rounded-full text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+                onClick={() => router.push('/register?plan=starter')}
+                className="w-full py-3 rounded-full text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
-                Começar gratuitamente
+                <span>Assinar Plano Starter</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Plan 2 - Profissional */}
+            {/* Plan 2 - Pro */}
             <div className="p-8 rounded-2xl border-2 border-amber-500/60 bg-[#09090b]/85 backdrop-blur-md flex flex-col justify-between hover:border-amber-500/80 transition-all duration-300 relative shadow-2xl shadow-amber-500/5">
               <div className="absolute top-0 right-1/2 translate-x-1/2 -translate-y-1/2 px-3.5 py-1 rounded-full bg-amber-500 text-black font-extrabold text-[9px] uppercase tracking-wider shadow">
                 Mais Popular
               </div>
               <div>
-                <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">Profissional</p>
+                <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">Pro</p>
                 <div className="flex items-baseline gap-1 mb-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 49</span>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 69</span>
                   <span className="text-xs text-zinc-500 font-light">/mês</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mb-6 font-light">Ideal para barbearias em crescimento que querem automatizar tudo.</p>
                 <hr className="border-zinc-800 mb-6" />
                 <ul className="space-y-3.5 mb-8">
                   {[
-                    'Tudo do plano Básico',
-                    'Serviços e barbeiros ilimitados',
-                    'Lembretes via WhatsApp integrados',
-                    'Assinaturas recorrentes (VIP Club)',
-                    'Painel financeiro completo',
+                    'Até 5 barbeiros cadastrados',
+                    'Serviços ilimitados',
+                    'Lembretes via WhatsApp automáticos',
+                    'Venda de produtos no salão',
+                    'Relatórios financeiros avançados',
                     'Suporte prioritário via WhatsApp'
                   ].map((feat, idx) => (
                     <li key={idx} className="flex items-center gap-2.5 text-xs text-zinc-300 font-light">
@@ -692,32 +693,32 @@ export default function Home() {
                 </ul>
               </div>
               <button 
-                onClick={() => document.getElementById('demonstracao')?.scrollIntoView({ behavior: 'smooth' })}
-                className="w-full py-3 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black shadow-lg shadow-amber-500/20 relative overflow-hidden group/price-btn transition-all cursor-pointer"
+                onClick={() => router.push('/register?plan=pro')}
+                className="w-full py-3 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black shadow-lg shadow-amber-500/20 relative overflow-hidden group/price-btn transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <span className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent -translate-x-full group-hover/price-btn:animate-[shine_0.8s_ease-out] block" />
-                Começar gratuitamente
+                <span>Assinar Plano Pro</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            {/* Plan 3 - Premium */}
+            {/* Plan 3 - Studio */}
             <div className="p-8 rounded-2xl border border-zinc-800 bg-zinc-950/40 backdrop-blur-md flex flex-col justify-between hover:border-zinc-700/80 transition-all duration-300">
               <div>
-                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Premium</p>
+                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Studio</p>
                 <div className="flex items-baseline gap-1 mb-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 79</span>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 119</span>
                   <span className="text-xs text-zinc-500 font-light">/mês</span>
                 </div>
-                <p className="text-[11px] text-zinc-400 mb-6 font-light">Para grandes barbearias, franquias e redes multi-unidades.</p>
+                <p className="text-[11px] text-zinc-400 mb-6 font-light">Para grandes barbearias e estúdios premium sem limites de equipe.</p>
                 <hr className="border-zinc-800 mb-6" />
                 <ul className="space-y-3.5 mb-8">
                   {[
-                    'Tudo do plano Profissional',
-                    'Multi-unidades integradas',
-                    'Gestão de comissões avançada',
-                    'Relatórios customizados e exportação',
-                    'Domínio totalmente personalizado',
-                    'Gerente de conta dedicado'
+                    'Barbeiros ilimitados',
+                    'Clube de assinaturas para clientes (VIP)',
+                    'Controle de estoque de produtos',
+                    'Dashboard multi-barbeiro completo',
+                    'Suporte VIP com atendimento em 4h'
                   ].map((feat, idx) => (
                     <li key={idx} className="flex items-center gap-2.5 text-xs text-zinc-400 font-light">
                       <Check className="w-3.5 h-3.5 text-amber-500/80 flex-shrink-0" />
@@ -727,10 +728,11 @@ export default function Home() {
                 </ul>
               </div>
               <button 
-                onClick={() => document.getElementById('demonstracao')?.scrollIntoView({ behavior: 'smooth' })}
-                className="w-full py-3 rounded-full text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+                onClick={() => router.push('/register?plan=studio')}
+                className="w-full py-3 rounded-full text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer flex items-center justify-center gap-1.5"
               >
-                Começar gratuitamente
+                <span>Assinar Plano Studio</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 

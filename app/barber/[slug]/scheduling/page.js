@@ -23,7 +23,10 @@ import {
   QrCode,
   CheckCircle2,
   XCircle,
-  Loader2
+  Loader2,
+  Trash2,
+  AlertTriangle,
+  X
 } from 'lucide-react'
 import { getOrCreateCustomerProfile } from '../../../../lib/customer-profile.js'
 import { ClientProductStore } from '../../../components/client/ClientProductStore'
@@ -127,6 +130,11 @@ export default function SchedulingPage() {
   const [pixCopied, setPixCopied] = useState(false)
   const [currentYear, setCurrentYear] = useState(2026)
 
+  // Estados: Meus Agendamentos
+  const [myAppointments, setMyAppointments] = useState([])
+  const [cancelModal, setCancelModal] = useState({ open: false, appointment: null })
+  const [cancelling, setCancelling] = useState(false)
+
   useEffect(() => {
     setCurrentYear(new Date().getFullYear())
   }, [])
@@ -192,6 +200,63 @@ export default function SchedulingPage() {
 
       if (!isMounted) return
 
+      // Buscar TODOS os customer_ids para este user (evita perder histórico por duplicatas antigas)
+      const { data: allMyCustomerProfiles } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('barbershop_id', shopData.id)
+
+      const allMyCustomerIds = (allMyCustomerProfiles || []).map(c => c.id)
+      if (customerData?.id && !allMyCustomerIds.includes(customerData.id)) {
+        allMyCustomerIds.push(customerData.id)
+      }
+
+      let myAppointmentsData = []
+      if (allMyCustomerIds.length > 0 || customerData?.name || customerData?.whatsapp) {
+        const { data: byIds } = allMyCustomerIds.length > 0
+          ? await supabase
+              .from('appointments')
+              .select('id, date, time, status, services(name, price), barbers(name)')
+              .in('customer_id', allMyCustomerIds)
+              .eq('barbershop_id', shopData.id)
+              .neq('status', 'Cancelado')
+              .order('date', { ascending: false })
+              .order('time', { ascending: false })
+          : { data: [] }
+
+        const { data: byName } = customerData?.name
+          ? await supabase
+              .from('appointments')
+              .select('id, date, time, status, services(name, price), barbers(name)')
+              .eq('customer_name', customerData.name)
+              .eq('barbershop_id', shopData.id)
+              .neq('status', 'Cancelado')
+              .order('date', { ascending: false })
+              .order('time', { ascending: false })
+          : { data: [] }
+
+        const { data: byWhatsapp } = customerData?.whatsapp
+          ? await supabase
+              .from('appointments')
+              .select('id, date, time, status, services(name, price), barbers(name)')
+              .eq('customer_whatsapp', customerData.whatsapp)
+              .eq('barbershop_id', shopData.id)
+              .neq('status', 'Cancelado')
+              .order('date', { ascending: false })
+              .order('time', { ascending: false })
+          : { data: [] }
+
+        const apptMap = new Map()
+        ;(byIds || []).forEach(a => apptMap.set(a.id, a))
+        ;(byName || []).forEach(a => apptMap.set(a.id, a))
+        ;(byWhatsapp || []).forEach(a => apptMap.set(a.id, a))
+        myAppointmentsData = Array.from(apptMap.values())
+        myAppointmentsData.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+      }
+
+      if (!isMounted) return
+
       setShop(shopData)
       setCustomer(customerData)
       setServices(servicesData || [])
@@ -201,6 +266,7 @@ export default function SchedulingPage() {
       setBusinessHours(hoursData || [])
       setBookedSlots(bookedData || [])
       setProducts(productsData || [])
+      setMyAppointments(myAppointmentsData)
 
       if (salesData && salesData.length > 0) {
         const productIds = [...new Set(salesData.map(s => s.product_id).filter(Boolean))]
@@ -225,7 +291,28 @@ export default function SchedulingPage() {
 
       if (isMounted) setLoading(false)
     }
-    if (slug) loadData()
+    if (slug) {
+      loadData()
+
+      // Inscrição em tempo real para sincronizar agendamentos
+      const channel = supabase
+        .channel(`customer-live-sync-${slug}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => {
+          loadData()
+        })
+        .subscribe()
+
+      const onFocus = () => loadData()
+      window.addEventListener('focus', onFocus)
+
+      return () => {
+        isMounted = false
+        supabase.removeChannel(channel)
+        window.removeEventListener('focus', onFocus)
+        if (paymentTimerRef.current) clearTimeout(paymentTimerRef.current)
+        if (pixTimerRef.current) clearTimeout(pixTimerRef.current)
+      }
+    }
 
     return () => {
       isMounted = false
@@ -316,6 +403,66 @@ export default function SchedulingPage() {
     setSelectedDay(null)
     setSelectedTime(null)
     setSaving(false)
+
+    // Recarregar meus agendamentos após criar um novo
+    if (customer && shop) {
+      const { data: byId } = await supabase
+        .from('appointments')
+        .select('id, date, time, status, services(name, price), barbers(name)')
+        .eq('customer_id', customer.id)
+        .eq('barbershop_id', shop.id)
+        .neq('status', 'Cancelado')
+        .order('date', { ascending: false })
+        .order('time', { ascending: false })
+
+      const { data: byName } = customer?.name
+        ? await supabase
+            .from('appointments')
+            .select('id, date, time, status, services(name, price), barbers(name)')
+            .eq('customer_name', customer.name)
+            .eq('barbershop_id', shop.id)
+            .neq('status', 'Cancelado')
+            .order('date', { ascending: false })
+            .order('time', { ascending: false })
+        : { data: [] }
+
+      const apptMap = new Map()
+      ;(byId || []).forEach(a => apptMap.set(a.id, a))
+      ;(byName || []).forEach(a => apptMap.set(a.id, a))
+      const combined = Array.from(apptMap.values())
+      combined.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+      setMyAppointments(combined)
+    }
+  }
+
+  // Cancelar agendamento do cliente (exclui do banco ou marca Cancelado)
+  const handleCancelAppointment = async () => {
+    if (!cancelModal.appointment) return
+    setCancelling(true)
+
+    // Tenta deletar fisicamente primeiro
+    const { error: delError } = await supabase
+      .from('appointments')
+      .delete()
+      .eq('id', cancelModal.appointment.id)
+
+    // Se delete falhar (ex: por RLS), atualiza status para Cancelado
+    if (delError) {
+      await supabase
+        .from('appointments')
+        .update({ status: 'Cancelado' })
+        .eq('id', cancelModal.appointment.id)
+    }
+
+    // Remove da lista local imediatamente
+    setMyAppointments(prev => prev.filter(a => a.id !== cancelModal.appointment.id))
+    // Remove do bookedSlots local também para liberar o horário
+    setBookedSlots(prev => prev.filter(b => 
+      !(b.date === cancelModal.appointment.date && b.time === cancelModal.appointment.time)
+    ))
+
+    setCancelling(false)
+    setCancelModal({ open: false, appointment: null })
   }
 
   const handleSubscribe = async (plan) => {
@@ -435,10 +582,10 @@ export default function SchedulingPage() {
         O endereço solicitado não pertence a nenhuma barbearia ativa em nosso sistema.
       </p>
       <button
-        onClick={() => router.push('/')}
+        onClick={() => router.push('/dashboard')}
         className="mt-6 px-5 py-2.5 bg-zinc-900 border border-zinc-800 rounded-full text-xs font-semibold text-zinc-300 hover:bg-zinc-800 transition-all cursor-pointer font-sans"
       >
-        Voltar para Home
+        Ir para o Dashboard
       </button>
     </div>
   )
@@ -474,8 +621,12 @@ export default function SchedulingPage() {
         {/* HEADER / NAVBAR */}
         <header className="fixed top-0 left-0 w-full z-50 border-b border-white/[0.03] bg-black/60 backdrop-blur-xl px-6 py-4 md:px-12 flex items-center justify-between">
           <button
-            onClick={() => router.push(`/barber/${slug}`)}
+            onClick={() => {
+              setActiveTab('scheduling')
+              router.push(`/barber/${slug}/scheduling`)
+            }}
             className="font-serif-lux text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-1.5 bg-transparent border-none cursor-pointer hover:opacity-90 transition-opacity"
+            title="Dashboard Cliente"
           >
             <Sparkles size={16} className="text-amber-500 animate-pulse" />
             <span>{shop.name}</span>
@@ -541,6 +692,17 @@ export default function SchedulingPage() {
             >
               <Calendar size={14} />
               <span>Agendamento</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('my_appointments')}
+              className={`pb-2.5 border-b-2 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 flex-shrink-0 ${
+                activeTab === 'my_appointments'
+                  ? 'border-amber-500 text-amber-500'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-400'
+              }`}
+            >
+              <Clock size={14} />
+              <span>Meus Agendamentos{myAppointments.length > 0 ? ` (${myAppointments.length})` : ''}</span>
             </button>
             <button
               onClick={() => setActiveTab('catalog')}
@@ -994,6 +1156,120 @@ export default function SchedulingPage() {
                 </div>
               </motion.div>
                         </>
+          )}
+
+          {/* ABA: MEUS AGENDAMENTOS */}
+          {activeTab === 'my_appointments' && (
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="w-full"
+            >
+              <motion.div
+                initial={{ opacity: 0, y: 25 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.1 }}
+                className="w-full glass-panel border border-zinc-900 rounded-3xl p-6 md:p-8 shadow-2xl flex flex-col gap-5"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-extrabold uppercase tracking-widest text-white flex items-center gap-2">
+                      <Clock size={14} className="text-amber-500" />
+                      Meus Agendamentos
+                    </h2>
+                    <p className="text-zinc-600 text-[10px] font-light mt-1">
+                      Seus agendamentos ativos nesta barbearia.
+                    </p>
+                  </div>
+                </div>
+
+                {myAppointments.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 gap-3">
+                    <Calendar size={36} className="text-zinc-700" />
+                    <p className="text-sm font-medium text-zinc-400">Nenhum agendamento encontrado</p>
+                    <p className="text-xs text-zinc-600 text-center max-w-xs">
+                      Quando você agendar um horário, ele aparecerá aqui. Vá até a aba de Agendamento para marcar.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {myAppointments.map((appt, idx) => {
+                      const [year, month, day] = (appt.date || '').split('-')
+                      const dateObj = year ? new Date(Number(year), Number(month) - 1, Number(day)) : null
+                      const formattedDate = dateObj 
+                        ? dateObj.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })
+                        : appt.date
+
+                      return (
+                        <motion.div
+                          key={appt.id}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: idx * 0.05 }}
+                          className="p-4 rounded-2xl border border-zinc-800/60 bg-zinc-900/20 hover:border-zinc-700 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {/* Ícone */}
+                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-yellow-500/10 flex items-center justify-center border border-amber-500/10 flex-shrink-0">
+                              <Scissors size={16} className="text-amber-500" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-zinc-100 truncate">
+                                {appt.services?.name || 'Serviço'}
+                              </p>
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                                  <Calendar size={9} />
+                                  {formattedDate}
+                                </span>
+                                <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                                  <Clock size={9} />
+                                  {appt.time?.slice(0, 5)}
+                                </span>
+                                {appt.barbers?.name && (
+                                  <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                                    <User size={9} />
+                                    {appt.barbers.name}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 flex-shrink-0">
+                            {/* Status */}
+                            <span className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                              appt.status === 'Confirmado' || appt.status === 'Concluído'
+                                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/10'
+                                : 'bg-amber-500/10 text-amber-400 border-amber-500/10'
+                            }`}>
+                              {appt.status}
+                            </span>
+
+                            {/* Preço */}
+                            <span className="text-sm font-bold bg-gradient-to-r from-amber-500 to-yellow-500 bg-clip-text text-transparent">
+                              R$ {Number(appt.services?.price || 0).toFixed(2)}
+                            </span>
+
+                            {/* Botão Cancelar */}
+                            {(appt.status === 'Pendente' || appt.status === 'Confirmado') && (
+                              <button
+                                onClick={() => setCancelModal({ open: true, appointment: appt })}
+                                className="p-2 rounded-xl bg-red-500/5 border border-red-500/10 text-red-400 hover:bg-red-500/10 hover:text-red-300 hover:border-red-500/20 transition-all cursor-pointer"
+                                title="Cancelar agendamento"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </motion.div>
+                      )
+                    })}
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
           )}
 
           {activeTab === 'catalog' && (
@@ -1735,6 +2011,103 @@ export default function SchedulingPage() {
                     </div>
                   </div>
                 )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* MODAL DE CONFIRMAÇÃO DE CANCELAMENTO */}
+        <AnimatePresence>
+          {cancelModal.open && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+              style={{ backgroundColor: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(12px)' }}
+              onClick={() => !cancelling && setCancelModal({ open: false, appointment: null })}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                transition={{ type: 'spring', damping: 20, stiffness: 300 }}
+                onClick={e => e.stopPropagation()}
+                className="relative w-full max-w-sm bg-[#0c0c0e] border border-zinc-800 rounded-3xl overflow-hidden shadow-2xl"
+              >
+                {/* Header */}
+                <div className="px-6 pt-6 pb-4 flex flex-col items-center text-center">
+                  <div className="w-14 h-14 rounded-2xl bg-red-500/10 border border-red-500/15 flex items-center justify-center mb-4">
+                    <AlertTriangle size={24} className="text-red-400" />
+                  </div>
+                  <h3 className="text-base font-bold text-white">Cancelar Agendamento?</h3>
+                  <p className="text-xs text-zinc-500 mt-2 leading-relaxed max-w-xs">
+                    Tem certeza que deseja cancelar este agendamento? Esta ação não poderá ser desfeita.
+                  </p>
+                </div>
+
+                {/* Detalhes do Agendamento */}
+                {cancelModal.appointment && (
+                  <div className="mx-6 p-4 rounded-2xl bg-zinc-900/40 border border-zinc-800/50 mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/10 flex items-center justify-center flex-shrink-0">
+                        <Scissors size={14} className="text-amber-500" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-zinc-200 truncate">
+                          {cancelModal.appointment.services?.name || 'Serviço'}
+                        </p>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                            <Calendar size={9} />
+                            {(() => {
+                              const [y, m, d] = (cancelModal.appointment.date || '').split('-')
+                              return y ? new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }) : cancelModal.appointment.date
+                            })()}
+                          </span>
+                          <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                            <Clock size={9} />
+                            {cancelModal.appointment.time?.slice(0, 5)}
+                          </span>
+                          {cancelModal.appointment.barbers?.name && (
+                            <span className="text-[10px] text-zinc-500 flex items-center gap-1">
+                              <User size={9} />
+                              {cancelModal.appointment.barbers.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Botões */}
+                <div className="px-6 pb-6 flex gap-3">
+                  <button
+                    onClick={() => setCancelModal({ open: false, appointment: null })}
+                    disabled={cancelling}
+                    className="flex-1 py-3 rounded-full text-xs font-bold text-zinc-300 bg-zinc-800/60 border border-zinc-700 hover:bg-zinc-800 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    onClick={handleCancelAppointment}
+                    disabled={cancelling}
+                    className="flex-1 py-3 rounded-full text-xs font-bold text-white bg-red-500/80 border border-red-500/30 hover:bg-red-500 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  >
+                    {cancelling ? (
+                      <>
+                        <Loader2 size={13} className="animate-spin" />
+                        <span>Cancelando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 size={13} />
+                        <span>Sim, cancelar</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </motion.div>
             </motion.div>
           )}
