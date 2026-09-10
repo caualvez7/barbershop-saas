@@ -74,6 +74,7 @@ export default function CustomersPage() {
           .from('appointments')
           .select('customer_id, status')
           .eq('barbershop_id', barbershop.id)
+          .neq('status', 'Cancelado')
 
         // Mapear todos os customer_ids que pertencem a cada user_id
         const userIdToCustomerIds = {}

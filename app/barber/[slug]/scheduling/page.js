@@ -193,7 +193,7 @@ export default function SchedulingPage() {
         supabase.from('plans').select('*, plan_services(*)').eq('barbershop_id', shopData.id).eq('active', true),
         supabase.from('subscriptions').select('*').eq('customer_id', customerData.id).in('status', ['pending', 'active']).maybeSingle(),
         supabase.from('business_hours').select('*').eq('barbershop_id', shopData.id),
-        supabase.from('appointments').select('barber_id, date, time').eq('barbershop_id', shopData.id).eq('status', 'Pendente'),
+        supabase.from('appointments').select('barber_id, date, time, status').eq('barbershop_id', shopData.id).neq('status', 'Cancelado'),
         supabase.from('products').select('*').eq('barbershop_id', shopData.id).eq('active', true),
         supabase.from('product_sales').select('*').eq('customer_id', customerData.id).order('created_at', { ascending: false })
       ])
@@ -213,46 +213,16 @@ export default function SchedulingPage() {
       }
 
       let myAppointmentsData = []
-      if (allMyCustomerIds.length > 0 || customerData?.name || customerData?.whatsapp) {
-        const { data: byIds } = allMyCustomerIds.length > 0
-          ? await supabase
-              .from('appointments')
-              .select('id, date, time, status, services(name, price), barbers(name)')
-              .in('customer_id', allMyCustomerIds)
-              .eq('barbershop_id', shopData.id)
-              .neq('status', 'Cancelado')
-              .order('date', { ascending: false })
-              .order('time', { ascending: false })
-          : { data: [] }
-
-        const { data: byName } = customerData?.name
-          ? await supabase
-              .from('appointments')
-              .select('id, date, time, status, services(name, price), barbers(name)')
-              .eq('customer_name', customerData.name)
-              .eq('barbershop_id', shopData.id)
-              .neq('status', 'Cancelado')
-              .order('date', { ascending: false })
-              .order('time', { ascending: false })
-          : { data: [] }
-
-        const { data: byWhatsapp } = customerData?.whatsapp
-          ? await supabase
-              .from('appointments')
-              .select('id, date, time, status, services(name, price), barbers(name)')
-              .eq('customer_whatsapp', customerData.whatsapp)
-              .eq('barbershop_id', shopData.id)
-              .neq('status', 'Cancelado')
-              .order('date', { ascending: false })
-              .order('time', { ascending: false })
-          : { data: [] }
-
-        const apptMap = new Map()
-        ;(byIds || []).forEach(a => apptMap.set(a.id, a))
-        ;(byName || []).forEach(a => apptMap.set(a.id, a))
-        ;(byWhatsapp || []).forEach(a => apptMap.set(a.id, a))
-        myAppointmentsData = Array.from(apptMap.values())
-        myAppointmentsData.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
+      if (allMyCustomerIds.length > 0) {
+        const { data: apptData } = await supabase
+          .from('appointments')
+          .select('id, date, time, status, customer_id, services(name, price), barbers(name)')
+          .in('customer_id', allMyCustomerIds)
+          .eq('barbershop_id', shopData.id)
+          .neq('status', 'Cancelado')
+          .order('date', { ascending: false })
+          .order('time', { ascending: false })
+        myAppointmentsData = apptData || []
       }
 
       if (!isMounted) return
@@ -356,10 +326,11 @@ export default function SchedulingPage() {
   // verifica se horário está ocupado para o barbeiro selecionado
   const isSlotBooked = (time) => {
     if (!selectedBarber || !selectedDay) return false
+    const timeNorm = time.slice(0, 5)
     return bookedSlots.some(
       b => b.barber_id === selectedBarber.id &&
            b.date === selectedDay.dateStr &&
-           b.time === time
+           (b.time === time || b.time?.slice(0, 5) === timeNorm)
     )
   }
 
@@ -406,59 +377,47 @@ export default function SchedulingPage() {
 
     // Recarregar meus agendamentos após criar um novo
     if (customer && shop) {
-      const { data: byId } = await supabase
+      const { data: refreshed } = await supabase
         .from('appointments')
-        .select('id, date, time, status, services(name, price), barbers(name)')
+        .select('id, date, time, status, customer_id, services(name, price), barbers(name)')
         .eq('customer_id', customer.id)
         .eq('barbershop_id', shop.id)
         .neq('status', 'Cancelado')
         .order('date', { ascending: false })
         .order('time', { ascending: false })
-
-      const { data: byName } = customer?.name
-        ? await supabase
-            .from('appointments')
-            .select('id, date, time, status, services(name, price), barbers(name)')
-            .eq('customer_name', customer.name)
-            .eq('barbershop_id', shop.id)
-            .neq('status', 'Cancelado')
-            .order('date', { ascending: false })
-            .order('time', { ascending: false })
-        : { data: [] }
-
-      const apptMap = new Map()
-      ;(byId || []).forEach(a => apptMap.set(a.id, a))
-      ;(byName || []).forEach(a => apptMap.set(a.id, a))
-      const combined = Array.from(apptMap.values())
-      combined.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))
-      setMyAppointments(combined)
+      if (refreshed) setMyAppointments(refreshed)
     }
   }
 
-  // Cancelar agendamento do cliente (exclui do banco ou marca Cancelado)
+  // Cancelar agendamento do cliente
   const handleCancelAppointment = async () => {
     if (!cancelModal.appointment) return
+    const apptId = cancelModal.appointment.id
+    const apptDate = cancelModal.appointment.date
+    const apptTime = cancelModal.appointment.time
     setCancelling(true)
 
-    // Tenta deletar fisicamente primeiro
-    const { error: delError } = await supabase
-      .from('appointments')
-      .delete()
-      .eq('id', cancelModal.appointment.id)
-
-    // Se delete falhar (ex: por RLS), atualiza status para Cancelado
-    if (delError) {
-      await supabase
+    try {
+      // 1. Atualizar status para 'Cancelado' no banco de dados
+      const { error: updateError } = await supabase
         .from('appointments')
         .update({ status: 'Cancelado' })
-        .eq('id', cancelModal.appointment.id)
+        .eq('id', apptId)
+
+      if (updateError) {
+        console.error('Erro ao cancelar agendamento:', updateError.message)
+      }
+    } catch (err) {
+      console.error('Exceção ao cancelar agendamento:', err)
     }
 
-    // Remove da lista local imediatamente
-    setMyAppointments(prev => prev.filter(a => a.id !== cancelModal.appointment.id))
-    // Remove do bookedSlots local também para liberar o horário
-    setBookedSlots(prev => prev.filter(b => 
-      !(b.date === cancelModal.appointment.date && b.time === cancelModal.appointment.time)
+    // 2. Remove da lista local imediatamente
+    setMyAppointments(prev => prev.filter(a => a.id !== apptId))
+    
+    // 3. Remove do bookedSlots local para liberar o horário
+    const normTime = apptTime?.slice(0, 5)
+    setBookedSlots(prev => prev.filter(b =>
+      !(b.date === apptDate && (b.time === apptTime || b.time?.slice(0, 5) === normTime))
     ))
 
     setCancelling(false)

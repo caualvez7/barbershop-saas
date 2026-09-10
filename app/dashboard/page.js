@@ -90,7 +90,7 @@ export default function Dashboard() {
     try {
       setLoading(true)
       const [apptRes, barbersRes, servicesRes, salesRes, subsRes] = await Promise.all([
-        supabase.from('appointments').select('id, customer_name, customer_whatsapp, date, time, service_id, barber_id, status, services(name, price), barbers(name)').eq('barbershop_id', barbershop.id).order('time', { ascending: true }),
+        supabase.from('appointments').select('id, customer_name, customer_whatsapp, date, time, service_id, barber_id, status, services(name, price), barbers(name)').eq('barbershop_id', barbershop.id).neq('status', 'Cancelado').order('time', { ascending: true }),
         supabase.from('barbers').select('id, name, active').eq('barbershop_id', barbershop.id).eq('active', true),
         supabase.from('services').select('id, name, price').eq('barbershop_id', barbershop.id),
         supabase.from('product_sales').select('id, product_id, quantity, price_at_purchase, payment_status, created_at').eq('barbershop_id', barbershop.id),
@@ -145,7 +145,7 @@ export default function Dashboard() {
   }
 
   // Filter appointments for the selected rolling day (matching full YYYY-MM-DD string)
-  const filteredAppts = appointments.filter(appt => appt.date === selectedDayTab)
+  const filteredAppts = appointments.filter(appt => appt.date === selectedDayTab && appt.status !== 'Cancelado')
 
   // Dynamic calculations for month dates
   const today = new Date()
