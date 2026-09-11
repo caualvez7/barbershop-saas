@@ -26,7 +26,10 @@ import {
   Loader2,
   Trash2,
   AlertTriangle,
-  X
+  X,
+  Mail,
+  Edit3,
+  Save
 } from 'lucide-react'
 import { getOrCreateCustomerProfile } from '../../../../lib/customer-profile.js'
 import { ClientProductStore } from '../../../components/client/ClientProductStore'
@@ -134,6 +137,15 @@ export default function SchedulingPage() {
   const [myAppointments, setMyAppointments] = useState([])
   const [cancelModal, setCancelModal] = useState({ open: false, appointment: null })
   const [cancelling, setCancelling] = useState(false)
+
+  // Estados: Perfil do Cliente
+  const [profileModalOpen, setProfileModalOpen] = useState(false)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [profileName, setProfileName] = useState('')
+  const [profilePhone, setProfilePhone] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [profileSuccessMsg, setProfileSuccessMsg] = useState('')
+  const [profileErrorMsg, setProfileErrorMsg] = useState('')
 
   useEffect(() => {
     setCurrentYear(new Date().getFullYear())
@@ -424,6 +436,61 @@ export default function SchedulingPage() {
     setCancelModal({ open: false, appointment: null })
   }
 
+  // Formatar telefone com máscara
+  const formatPhone = (val) => {
+    if (!val) return ''
+    const digits = val.replace(/\D/g, '')
+    if (digits.length <= 2) return digits
+    if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7, 11)}`
+  }
+
+  // Salvar alterações de perfil do cliente
+  const handleSaveProfile = async () => {
+    if (!customer?.id) return
+    if (!profileName.trim()) {
+      setProfileErrorMsg('O nome não pode ficar vazio.')
+      return
+    }
+    setSavingProfile(true)
+    setProfileErrorMsg('')
+    setProfileSuccessMsg('')
+
+    try {
+      // 1. Atualizar tabela customers
+      await supabase
+        .from('customers')
+        .update({
+          name: profileName.trim(),
+          whatsapp: profilePhone.trim()
+        })
+        .eq('id', customer.id)
+
+      // 2. Atualizar user_metadata no Supabase Auth
+      await supabase.auth.updateUser({
+        data: {
+          full_name: profileName.trim(),
+          name: profileName.trim(),
+          phone: profilePhone.trim()
+        }
+      })
+
+      // 3. Atualizar estado local
+      setCustomer(prev => ({
+        ...prev,
+        name: profileName.trim(),
+        whatsapp: profilePhone.trim()
+      }))
+      setEditingProfile(false)
+      setProfileSuccessMsg('Dados atualizados com sucesso!')
+      setTimeout(() => setProfileSuccessMsg(''), 3500)
+    } catch (err) {
+      setProfileErrorMsg('Erro ao atualizar perfil: ' + (err.message || 'Tente novamente.'))
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
   const handleSubscribe = async (plan) => {
     setSavingPlan(plan.id)
     const expiresAt = new Date()
@@ -578,26 +645,52 @@ export default function SchedulingPage() {
         <div className="ambient-gold-glow absolute bottom-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 z-0" />
 
         {/* HEADER / NAVBAR */}
-        <header className="fixed top-0 left-0 w-full z-50 border-b border-white/[0.03] bg-black/60 backdrop-blur-xl px-6 py-4 md:px-12 flex items-center justify-between">
+        <header className="fixed top-0 left-0 w-full z-50 border-b border-white/[0.03] bg-black/60 backdrop-blur-xl px-4 md:px-12 py-3 flex items-center justify-between">
           <button
             onClick={() => {
               setActiveTab('scheduling')
               router.push(`/barber/${slug}/scheduling`)
             }}
-            className="font-serif-lux text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-1.5 bg-transparent border-none cursor-pointer hover:opacity-90 transition-opacity"
+            className="font-serif-lux text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white flex items-center gap-1.5 bg-transparent border-none cursor-pointer hover:opacity-90 transition-opacity"
             title="Dashboard Cliente"
           >
-            <Sparkles size={16} className="text-amber-500 animate-pulse" />
-            <span>{shop.name}</span>
+            <Sparkles size={16} className="text-amber-500 animate-pulse flex-shrink-0" />
+            <span className="truncate max-w-[140px] sm:max-w-[220px] md:max-w-none">{shop.name}</span>
           </button>
 
-          <button
-            onClick={async () => { await supabase.auth.signOut(); router.push(`/barber/${slug}`) }}
-            className="px-4 py-2 border border-zinc-800 rounded-full text-xxs font-bold uppercase tracking-wider text-zinc-400 hover:text-white hover:border-zinc-700 transition-all cursor-pointer flex items-center gap-1.5"
-          >
-            <LogOut size={12} />
-            <span>Sair</span>
-          </button>
+          {/* LADO DIREITO: ÍCONE DE PERFIL DO CLIENTE + BOTÃO SAIR */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Botão de Perfil do Cliente */}
+            <button
+              onClick={() => {
+                setProfileName(customer?.name || '')
+                setProfilePhone(customer?.whatsapp || '')
+                setEditingProfile(false)
+                setProfileErrorMsg('')
+                setProfileSuccessMsg('')
+                setProfileModalOpen(true)
+              }}
+              className="flex items-center gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1 bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-800 hover:border-amber-500/40 rounded-full transition-all cursor-pointer group shadow-sm"
+              title="Acessar meu perfil e dados"
+            >
+              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-500 flex items-center justify-center text-xs font-bold text-black shadow-md flex-shrink-0 group-hover:scale-105 transition-transform">
+                {customer?.name ? customer.name.charAt(0).toUpperCase() : <User size={12} />}
+              </div>
+              <span className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors max-w-[90px] sm:max-w-[140px] md:max-w-[180px] truncate leading-none">
+                {customer?.name ? customer.name.split(' ')[0] : 'Meu Perfil'}
+              </span>
+            </button>
+
+            {/* Botão Sair */}
+            <button
+              onClick={async () => { await supabase.auth.signOut(); router.push(`/barber/${slug}`) }}
+              className="p-2 sm:px-3 sm:py-1.5 border border-zinc-800 rounded-full text-xxs font-bold uppercase tracking-wider text-zinc-400 hover:text-white hover:border-zinc-700 hover:bg-zinc-900 transition-all cursor-pointer flex items-center gap-1.5"
+              title="Sair da Conta"
+            >
+              <LogOut size={12} />
+              <span className="hidden sm:inline">Sair</span>
+            </button>
+          </div>
         </header>
 
         {/* CONTEÚDO PRINCIPAL */}
@@ -2066,6 +2159,209 @@ export default function SchedulingPage() {
                       </>
                     )}
                   </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* MODAL DE PERFIL DO CLIENTE */}
+        <AnimatePresence>
+          {profileModalOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[200] flex items-center justify-center p-4 overflow-y-auto"
+              style={{ backgroundColor: 'rgba(0,0,0,0.82)', backdropFilter: 'blur(14px)' }}
+              onClick={() => setProfileModalOpen(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.92, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.92, y: 20 }}
+                transition={{ type: 'spring', damping: 24, stiffness: 320 }}
+                onClick={e => e.stopPropagation()}
+                className="relative w-full max-w-md bg-[#0c0c0e] border border-zinc-800/90 rounded-3xl p-6 sm:p-7 shadow-2xl overflow-hidden flex flex-col gap-5 my-auto"
+              >
+                {/* Glow decorativo de fundo */}
+                <div className="absolute top-0 right-0 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none -mr-16 -mt-16" />
+                <div className="absolute bottom-0 left-0 w-36 h-36 bg-yellow-500/5 rounded-full blur-2xl pointer-events-none -ml-12 -mb-12" />
+
+                {/* Topo do Modal: Título e Botão Fechar */}
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4 relative z-10">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Meus Dados</span>
+                  </div>
+                  <button
+                    onClick={() => setProfileModalOpen(false)}
+                    className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800/80 border border-zinc-800 transition-all cursor-pointer"
+                    title="Fechar"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {/* Card do Usuário (Avatar + Identificação) */}
+                <div className="flex items-center gap-4 bg-zinc-950/60 border border-zinc-800/60 rounded-2xl p-4 relative z-10">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-500 via-amber-400 to-yellow-500 flex items-center justify-center text-xl font-black text-black shadow-lg shadow-amber-500/20 flex-shrink-0">
+                    {customer?.name ? customer.name.charAt(0).toUpperCase() : 'C'}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-base font-bold text-white truncate leading-tight">
+                      {customer?.name || 'Cliente'}
+                    </h2>
+                    <p className="text-xs text-zinc-400 truncate mt-0.5 font-mono">
+                      {customer?.email || 'Sem e-mail'}
+                    </p>
+                    <div className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-[10px] font-semibold text-amber-400">
+                      <ShieldCheck size={11} />
+                      <span>{subscription ? `Clube ${subscription.plan_name}` : 'Cliente Cadastrado'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Alertas de Feedback */}
+                {profileSuccessMsg && (
+                  <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs text-emerald-400 flex items-center gap-2">
+                    <CheckCircle2 size={14} className="flex-shrink-0" />
+                    <span>{profileSuccessMsg}</span>
+                  </div>
+                )}
+                {profileErrorMsg && (
+                  <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-400 flex items-center gap-2">
+                    <XCircle size={14} className="flex-shrink-0" />
+                    <span>{profileErrorMsg}</span>
+                  </div>
+                )}
+
+                {/* Lista de Campos com os Dados */}
+                <div className="flex flex-col gap-3 relative z-10">
+                  {/* Nome Completo */}
+                  <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3.5 flex flex-col gap-1 transition-all">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider flex items-center gap-1.5">
+                        <User size={11} className="text-amber-500/80" />
+                        Nome Completo
+                      </span>
+                    </div>
+                    {editingProfile ? (
+                      <input
+                        type="text"
+                        value={profileName}
+                        onChange={e => setProfileName(e.target.value)}
+                        placeholder="Seu nome completo"
+                        className="mt-1 bg-black/50 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500 transition-colors w-full"
+                      />
+                    ) : (
+                      <p className="text-sm font-semibold text-zinc-200 mt-0.5">
+                        {customer?.name || 'Não informado'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* E-mail */}
+                  <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3.5 flex flex-col gap-1">
+                    <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider flex items-center gap-1.5">
+                      <Mail size={11} className="text-amber-500/80" />
+                      E-mail Cadastrado
+                    </span>
+                    <p className="text-sm font-semibold text-zinc-200 mt-0.5 truncate font-mono">
+                      {customer?.email || 'Não informado'}
+                    </p>
+                    <span className="text-[9px] text-zinc-600 font-mono">
+                      Vinculado à sua conta de acesso
+                    </span>
+                  </div>
+
+                  {/* Telefone / WhatsApp */}
+                  <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3.5 flex flex-col gap-1 transition-all">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider flex items-center gap-1.5">
+                        <Phone size={11} className="text-amber-500/80" />
+                        Telefone / WhatsApp
+                      </span>
+                    </div>
+                    {editingProfile ? (
+                      <input
+                        type="text"
+                        value={profilePhone}
+                        onChange={e => setProfilePhone(formatPhone(e.target.value))}
+                        placeholder="(DDD) 99999-9999"
+                        maxLength={15}
+                        className="mt-1 bg-black/50 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-amber-500 transition-colors w-full font-mono"
+                      />
+                    ) : (
+                      <p className="text-sm font-semibold text-zinc-200 mt-0.5 font-mono">
+                        {customer?.whatsapp || 'Não informado'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Barbearia Vinculada */}
+                  <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3.5 flex flex-col gap-1">
+                    <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider flex items-center gap-1.5">
+                      <Sparkles size={11} className="text-amber-500/80" />
+                      Barbearia Atual
+                    </span>
+                    <p className="text-sm font-semibold text-zinc-200 mt-0.5">
+                      {shop?.name}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Ações do Modal */}
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-zinc-800/80 relative z-10">
+                  {editingProfile ? (
+                    <>
+                      <button
+                        onClick={() => {
+                          setEditingProfile(false)
+                          setProfileName(customer?.name || '')
+                          setProfilePhone(customer?.whatsapp || '')
+                          setProfileErrorMsg('')
+                        }}
+                        disabled={savingProfile}
+                        className="flex-1 py-2.5 rounded-xl text-xs font-bold text-zinc-400 bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 hover:text-white transition-all cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        onClick={handleSaveProfile}
+                        disabled={savingProfile}
+                        className="flex-1 py-2.5 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      >
+                        {savingProfile ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin" />
+                            <span>Salvando...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Save size={13} />
+                            <span>Salvar Dados</span>
+                          </>
+                        )}
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => setEditingProfile(true)}
+                        className="flex-1 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-zinc-900/90 border border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        <Edit3 size={13} className="text-amber-500" />
+                        <span>Editar Meus Dados</span>
+                      </button>
+                      <button
+                        onClick={() => setProfileModalOpen(false)}
+                        className="py-2.5 px-5 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-md"
+                      >
+                        Concluído
+                      </button>
+                    </>
+                  )}
                 </div>
               </motion.div>
             </motion.div>
