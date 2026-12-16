@@ -194,7 +194,7 @@ export default function ServicesPage() {
     }
   }
 
-  const atLimit = barbershop?.plan === 'basic' && services.length >= 3
+  const atLimit = !canAddService(barbershop?.plan, services.length)
 
   const styles = {
     card: isDark 
@@ -253,7 +253,7 @@ export default function ServicesPage() {
           
           <div className="flex items-center gap-3 self-end sm:self-auto">
             <span className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border ${styles.badge}`}>
-              {services.length} / {barbershop?.plan === 'basic' ? 3 : '∞'} Ativos
+              {services.length} / {Number.isFinite(getPlanFeatures(barbershop?.plan).maxServices) ? getPlanFeatures(barbershop?.plan).maxServices : '∞'} Ativos
             </span>
             <button
               onClick={openCreateModal}

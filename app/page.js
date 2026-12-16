@@ -17,6 +17,7 @@ import DashboardMockup from './components/DashboardMockup.jsx'
 import MobileAppMockup from './components/MobileAppMockup.jsx'
 import LogoLoop from './components/LogoLoop.jsx'
 import StarBorder from './components/StarBorder.jsx'
+import { getPlanFeatures } from '../lib/plan-features.js'
 
 
 
@@ -634,19 +635,13 @@ export default function Home() {
               <div>
                 <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Starter</p>
                 <div className="flex items-baseline gap-1 mb-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 39</span>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ {getPlanFeatures('starter').price}</span>
                   <span className="text-xs text-zinc-500 font-light">/mês</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mb-6 font-light">Essencial para barbearias pequenas e profissionais autônomos.</p>
                 <hr className="border-zinc-800 mb-6" />
                 <ul className="space-y-3.5 mb-8">
-                  {[
-                    'Até 2 barbeiros cadastrados',
-                    'Até 5 serviços cadastrados',
-                    'Página pública de agendamento 24h',
-                    'Dashboard de agendamentos diários',
-                    'Suporte por e-mail'
-                  ].map((feat, idx) => (
+                  {getPlanFeatures('starter').highlights.map((feat, idx) => (
                     <li key={idx} className="flex items-center gap-2.5 text-xs text-zinc-400 font-light">
                       <Check className="w-3.5 h-3.5 text-amber-500/80 flex-shrink-0" />
                       <span>{feat}</span>
@@ -671,20 +666,13 @@ export default function Home() {
               <div>
                 <p className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">Pro</p>
                 <div className="flex items-baseline gap-1 mb-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 69</span>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ {getPlanFeatures('pro').price}</span>
                   <span className="text-xs text-zinc-500 font-light">/mês</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mb-6 font-light">Ideal para barbearias em crescimento que querem automatizar tudo.</p>
                 <hr className="border-zinc-800 mb-6" />
                 <ul className="space-y-3.5 mb-8">
-                  {[
-                    'Até 5 barbeiros cadastrados',
-                    'Serviços ilimitados',
-                    'Lembretes via WhatsApp automáticos',
-                    'Venda de produtos no salão',
-                    'Relatórios financeiros avançados',
-                    'Suporte prioritário via WhatsApp'
-                  ].map((feat, idx) => (
+                  {getPlanFeatures('pro').highlights.map((feat, idx) => (
                     <li key={idx} className="flex items-center gap-2.5 text-xs text-zinc-300 font-light">
                       <Check className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
                       <span>{feat}</span>
@@ -707,19 +695,13 @@ export default function Home() {
               <div>
                 <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">Studio</p>
                 <div className="flex items-baseline gap-1 mb-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ 119</span>
+                  <span className="text-3xl sm:text-4xl font-extrabold text-white">R$ {getPlanFeatures('studio').price}</span>
                   <span className="text-xs text-zinc-500 font-light">/mês</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mb-6 font-light">Para grandes barbearias e estúdios premium sem limites de equipe.</p>
                 <hr className="border-zinc-800 mb-6" />
                 <ul className="space-y-3.5 mb-8">
-                  {[
-                    'Barbeiros ilimitados',
-                    'Clube de assinaturas para clientes (VIP)',
-                    'Controle de estoque de produtos',
-                    'Dashboard multi-barbeiro completo',
-                    'Suporte VIP com atendimento em 4h'
-                  ].map((feat, idx) => (
+                  {getPlanFeatures('studio').highlights.map((feat, idx) => (
                     <li key={idx} className="flex items-center gap-2.5 text-xs text-zinc-400 font-light">
                       <Check className="w-3.5 h-3.5 text-amber-500/80 flex-shrink-0" />
                       <span>{feat}</span>

@@ -2,6 +2,7 @@
 
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Zap, Check, ArrowRight, Crown, Sparkles } from 'lucide-react'
+import { getPlanFeatures } from '../../lib/plan-features.js'
 
 const PLAN_DETAILS = {
   pro: {
@@ -10,13 +11,6 @@ const PLAN_DETAILS = {
     gradient: 'from-amber-500 to-yellow-500',
     glowColor: 'rgba(245,158,11,0.15)',
     borderColor: 'border-amber-500/30',
-    features: [
-      'Até 5 barbeiros cadastrados',
-      'Serviços ilimitados',
-      'Relatórios avançados',
-      'Venda de produtos',
-      'Notificações por WhatsApp',
-    ],
   },
   studio: {
     icon: Crown,
@@ -24,13 +18,6 @@ const PLAN_DETAILS = {
     gradient: 'from-violet-500 to-purple-600',
     glowColor: 'rgba(139,92,246,0.15)',
     borderColor: 'border-violet-500/30',
-    features: [
-      'Barbeiros ilimitados',
-      'Clube de assinaturas para clientes',
-      'Controle de estoque de produtos',
-      'Dashboard multi-barbeiro completo',
-      'Suporte VIP em 4h úteis',
-    ],
   },
 }
 
@@ -39,8 +26,8 @@ export default function PlanUpgradeModal({ isOpen, onClose, reason, targetPlan =
 
   const details = PLAN_DETAILS[targetPlan] || PLAN_DETAILS.pro
   const Icon = details.icon
-  const price = targetPlan === 'pro' ? 69 : 119
-  const planLabel = targetPlan === 'pro' ? 'Pro' : 'Studio'
+  // Nome, preço e benefícios vêm da tabela única de planos.
+  const { label: planLabel, price, highlights } = getPlanFeatures(targetPlan in PLAN_DETAILS ? targetPlan : 'pro')
 
   return (
     <AnimatePresence>
@@ -100,7 +87,7 @@ export default function PlanUpgradeModal({ isOpen, onClose, reason, targetPlan =
 
               {/* Features do plano */}
               <div className="w-full flex flex-col gap-2 text-left">
-                {details.features.map((f, i) => (
+                {highlights.map((f, i) => (
                   <div key={i} className="flex items-center gap-3">
                     <div className={`w-5 h-5 rounded-full flex items-center justify-center bg-gradient-to-br ${details.gradient} flex-shrink-0`}>
                       <Check size={10} className="text-white stroke-[3px]" />

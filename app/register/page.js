@@ -6,10 +6,15 @@ import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Scissors, Sparkles, User, Mail, Lock, Store, AlertCircle, ChevronRight } from 'lucide-react'
 import { supabaseBarber as supabase } from '../../lib/supabase-barber.js'
+import { getPlanFeatures, isValidPlan } from '../../lib/plan-features.js'
 
 function RegisterContent() {
   const searchParams = useSearchParams()
-  const plan = searchParams.get('plan') || 'basic'
+  // Plano escolhido na landing. Ele só define para onde o checkout leva:
+  // toda barbearia nasce no Starter, e só o servidor muda o plano depois do
+  // pagamento confirmado (o banco recusa plano vindo do navegador).
+  const requestedPlan = searchParams.get('plan')
+  const plan = isValidPlan(requestedPlan) ? requestedPlan : 'starter'
   const router = useRouter()
 
   const [email, setEmail] = useState('')
@@ -20,14 +25,6 @@ function RegisterContent() {
   const [error, setError] = useState('')
   const [registered, setRegistered] = useState(false)
 
-  const planLabels = { 
-    starter: 'Plano Starter — R$39/mês', 
-    pro: 'Plano Pro — R$69/mês', 
-    studio: 'Plano Studio — R$119/mês', 
-    basic: 'Plano Starter — R$39/mês', 
-    plus: 'Plano Pro — R$69/mês', 
-    premium: 'Plano Studio — R$119/mês' 
-  }
 
   const generateSlug = (name) =>
     name.toLowerCase()
@@ -82,11 +79,9 @@ function RegisterContent() {
     const baseSlug = generateSlug(barbershopName)
     const slug = await getUniqueSlug(baseSlug)
 
-    const normalizedPlan = { basic: 'starter', plus: 'pro', premium: 'studio' }[plan] || plan
-
     const { error: insertError } = await supabase
       .from('barbershops')
-      .insert({ name: barbershopName, owner_name: ownerName, user_id: user.id, plan: normalizedPlan, slug })
+      .insert({ name: barbershopName, owner_name: ownerName, user_id: user.id, slug })
 
     if (insertError) {
       setError(insertError.message)
@@ -199,7 +194,7 @@ function RegisterContent() {
             {/* SELECTED PLAN DISPLAY */}
             <div className="border border-amber-500/20 bg-amber-500/5 rounded-xl px-4 py-3 text-xs flex justify-between items-center mb-6">
               <span className="text-zinc-400">Plano Selecionado</span>
-              <span className="text-amber-400 font-bold font-sans">{planLabels[plan] || plan}</span>
+              <span className="text-amber-400 font-bold font-sans">Plano {getPlanFeatures(plan).label} — R${getPlanFeatures(plan).price}/mês</span>
             </div>
 
             {/* ERROR ALERT */}
