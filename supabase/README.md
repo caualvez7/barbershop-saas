@@ -9,7 +9,8 @@ migration nova, para o repositório sempre bater com produção.
 | Arquivo | O que faz |
 |---|---|
 | `20261216000000_baseline.sql` | Retrato do banco de produção em 16/12/2026, antes das migrations. Em produção é só marcado como aplicado, nunca executado. |
-| `20261217000000_phase1_rls_rewrite.sql` | Fase 1 da auditoria: reescreve todas as regras de acesso (RLS) do zero, cria as funções públicas `get_public_barbers`, `get_booked_slots` e `cancel_my_appointment`, protege o bucket de fotos e remove duas tabelas órfãs vazias. |
+| `20261216234053_phase1_rls_rewrite.sql` | Fase 1 da auditoria: reescreve todas as regras de acesso (RLS) do zero, cria as funções públicas `get_public_barbers`, `get_booked_slots` e `cancel_my_appointment`, protege o bucket de fotos e remove duas tabelas órfãs vazias. |
+| `20261216234118_phase1_revoke_cancel_from_anon.sql` | Tira de visitantes sem login o acesso a `cancel_my_appointment`. |
 
 ## Testes de RLS
 
@@ -24,10 +25,10 @@ PGHOST=localhost PGUSER=postgres npm run test:rls
 
 ## Aplicar em produção
 
-A migration da fase 1 precisa ir para produção junto com o deploy do
-front-end desta mesma branch: as telas novas chamam as funções novas, e as
-telas antigas leem tabelas que deixam de ser públicas.
+As três migrations acima já estão aplicadas em produção (16/12/2026), e o
+histórico do Supabase (`supabase_migrations.schema_migrations`) usa as mesmas
+versões dos nomes dos arquivos. Daqui em diante:
 
-1. Marcar a baseline como já aplicada: `supabase migration repair --status applied 20261216000000`
-2. Aplicar a fase 1: `supabase db push`
-3. Fazer o deploy do front-end logo em seguida.
+1. crie a migration nova em `migrations/` e rode `npm run test:rls`;
+2. aplique com `supabase db push` (ou pelo PR, depois de aprovado);
+3. se a migration mudar o que as telas leem, publique o front-end junto.

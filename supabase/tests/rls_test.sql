@@ -88,6 +88,7 @@ select pg_temp.expect_denied($$insert into public.appointments (barbershop_id, c
 select pg_temp.expect_denied($$insert into public.subscriptions (customer_id, barbershop_id, plan_name, price, status) values ('40000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-00000000000a', 'X', 0, 'active')$$, 'anon nao cria assinatura');
 select pg_temp.expect_denied($$insert into public.product_sales (customer_id, barbershop_id, product_id, quantity, price_at_purchase) values ('40000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-00000000000a', '60000000-0000-0000-0000-00000000000a', 1, 40)$$, 'anon nao cria pedido');
 select pg_temp.expect_denied($$select public.cancel_my_appointment('50000000-0000-0000-0000-0000000000c1')$$, 'anon nao cancela agendamento');
+select pg_temp.check(not has_function_privilege('anon', 'public.cancel_my_appointment(uuid)', 'execute'), 'anon nem consegue chamar cancel_my_appointment');
 insert into public.evaluations (company_name) values ('lead');
 select pg_temp.check(true, 'anon envia formulario de contato');
 rollback;
