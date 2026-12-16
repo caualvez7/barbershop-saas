@@ -41,5 +41,7 @@ create function public.rls_auto_enable() returns event_trigger language plpgsql 
 -- Supabase grants table privileges in public to the API roles by default;
 -- RLS is what actually restricts access.
 alter default privileges in schema public grant all on tables to anon, authenticated;
+-- Like Supabase, grant EXECUTE on new functions to the API roles directly
+-- (a "revoke ... from public" does not undo these grants).
 alter default privileges in schema public grant execute on functions to anon, authenticated;
 grant usage on schema public to anon, authenticated;
