@@ -177,11 +177,9 @@ export default function ClientLandingPage() {
         setPlans(plansData || [])
 
         // Buscar barbeiros ativos
+        // A tabela barbers é privada; esta função devolve só nome, foto e bio.
         const { data: barbersData } = await supabase
-          .from('barbers')
-          .select('*')
-          .eq('barbershop_id', shopData.id)
-          .eq('active', true)
+          .rpc('get_public_barbers', { p_barbershop_id: shopData.id })
         setBarbers(barbersData || [])
 
         // Buscar horários comerciais
