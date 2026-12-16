@@ -58,6 +58,20 @@ function getLocalDateStr(d) {
   return `${y}-${m}-${dt}`
 }
 
+// Janela de dias exibida na agenda (hoje + 30 dias), usada para buscar os horários ocupados.
+const BOOKING_WINDOW_DAYS = 30
+
+// A tabela barbers é privada (tem CPF, endereço...). O nome do barbeiro dos
+// agendamentos vem da lista pública carregada por get_public_barbers.
+function withBarberNames(appointments, barbers) {
+  const names = {}
+  barbers.forEach(b => { names[b.id] = b.full_name || b.name })
+  return (appointments || []).map(a => ({
+    ...a,
+    barbers: names[a.barber_id] ? { name: names[a.barber_id] } : null,
+  }))
+}
+
 function getNext7Days(businessHours) {
   const days = []
   const today = new Date()
@@ -136,6 +150,7 @@ export default function SchedulingPage() {
   // Estados: Meus Agendamentos
   const [myAppointments, setMyAppointments] = useState([])
   const [cancelModal, setCancelModal] = useState({ open: false, appointment: null })
+  const [cancelError, setCancelError] = useState('')
   const [cancelling, setCancelling] = useState(false)
 
   // Estados: Perfil do Cliente
@@ -201,11 +216,15 @@ export default function SchedulingPage() {
         { data: salesData }
       ] = await Promise.all([
         supabase.from('services').select('*').eq('barbershop_id', shopData.id),
-        supabase.from('barbers').select('*').eq('barbershop_id', shopData.id).eq('active', true),
+        supabase.rpc('get_public_barbers', { p_barbershop_id: shopData.id }),
         supabase.from('plans').select('*, plan_services(*)').eq('barbershop_id', shopData.id).eq('active', true),
         supabase.from('subscriptions').select('*').eq('customer_id', customerData.id).in('status', ['pending', 'active']).maybeSingle(),
         supabase.from('business_hours').select('*').eq('barbershop_id', shopData.id),
-        supabase.from('appointments').select('barber_id, date, time, status').eq('barbershop_id', shopData.id).neq('status', 'Cancelado'),
+        supabase.rpc('get_booked_slots', {
+          p_barbershop_id: shopData.id,
+          p_from: getLocalDateStr(new Date()),
+          p_to: getLocalDateStr(new Date(Date.now() + BOOKING_WINDOW_DAYS * 24 * 60 * 60 * 1000)),
+        }),
         supabase.from('products').select('*').eq('barbershop_id', shopData.id).eq('active', true),
         supabase.from('product_sales').select('*').eq('customer_id', customerData.id).order('created_at', { ascending: false })
       ])
@@ -228,13 +247,13 @@ export default function SchedulingPage() {
       if (allMyCustomerIds.length > 0) {
         const { data: apptData } = await supabase
           .from('appointments')
-          .select('id, date, time, status, customer_id, services(name, price), barbers(name)')
+          .select('id, date, time, status, customer_id, barber_id, services(name, price)')
           .in('customer_id', allMyCustomerIds)
           .eq('barbershop_id', shopData.id)
           .neq('status', 'Cancelado')
           .order('date', { ascending: false })
           .order('time', { ascending: false })
-        myAppointmentsData = apptData || []
+        myAppointmentsData = withBarberNames(apptData, barbersData || [])
       }
 
       if (!isMounted) return
@@ -391,13 +410,13 @@ export default function SchedulingPage() {
     if (customer && shop) {
       const { data: refreshed } = await supabase
         .from('appointments')
-        .select('id, date, time, status, customer_id, services(name, price), barbers(name)')
+        .select('id, date, time, status, customer_id, barber_id, services(name, price)')
         .eq('customer_id', customer.id)
         .eq('barbershop_id', shop.id)
         .neq('status', 'Cancelado')
         .order('date', { ascending: false })
         .order('time', { ascending: false })
-      if (refreshed) setMyAppointments(refreshed)
+      if (refreshed) setMyAppointments(withBarberNames(refreshed, barbers))
     }
   }
 
@@ -408,22 +427,20 @@ export default function SchedulingPage() {
     const apptDate = cancelModal.appointment.date
     const apptTime = cancelModal.appointment.time
     setCancelling(true)
+    setCancelError('')
 
-    try {
-      // 1. Atualizar status para 'Cancelado' no banco de dados
-      const { error: updateError } = await supabase
-        .from('appointments')
-        .update({ status: 'Cancelado' })
-        .eq('id', apptId)
+    // 1. Cancelar no banco. A função só aceita agendamentos do próprio cliente
+    //    que ainda estejam Pendente ou Confirmado.
+    const { error: cancelErr } = await supabase.rpc('cancel_my_appointment', { p_appointment_id: apptId })
 
-      if (updateError) {
-        console.error('Erro ao cancelar agendamento:', updateError.message)
-      }
-    } catch (err) {
-      console.error('Exceção ao cancelar agendamento:', err)
+    if (cancelErr) {
+      console.error('Erro ao cancelar agendamento:', cancelErr.message)
+      setCancelError('Não foi possível cancelar este agendamento. Atualize a página e tente novamente.')
+      setCancelling(false)
+      return
     }
 
-    // 2. Remove da lista local imediatamente
+    // 2. Remove da lista local
     setMyAppointments(prev => prev.filter(a => a.id !== apptId))
     
     // 3. Remove do bookedSlots local para liberar o horário
@@ -1307,7 +1324,7 @@ export default function SchedulingPage() {
                             {/* Botão Cancelar */}
                             {(appt.status === 'Pendente' || appt.status === 'Confirmado') && (
                               <button
-                                onClick={() => setCancelModal({ open: true, appointment: appt })}
+                                onClick={() => { setCancelError(''); setCancelModal({ open: true, appointment: appt }) }}
                                 className="p-2 rounded-xl bg-red-500/5 border border-red-500/10 text-red-400 hover:bg-red-500/10 hover:text-red-300 hover:border-red-500/20 transition-all cursor-pointer"
                                 title="Cancelar agendamento"
                               >
@@ -2133,10 +2150,14 @@ export default function SchedulingPage() {
                   </div>
                 )}
 
+                {cancelError && (
+                  <p className="mx-6 mb-4 text-xs text-red-400">{cancelError}</p>
+                )}
+
                 {/* Botões */}
                 <div className="px-6 pb-6 flex gap-3">
                   <button
-                    onClick={() => setCancelModal({ open: false, appointment: null })}
+                    onClick={() => { setCancelError(''); setCancelModal({ open: false, appointment: null }) }}
                     disabled={cancelling}
                     className="flex-1 py-3 rounded-full text-xs font-bold text-zinc-300 bg-zinc-800/60 border border-zinc-700 hover:bg-zinc-800 transition-all cursor-pointer disabled:opacity-50"
                   >
