@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { supabaseCustomer as supabase } from '../../../../lib/supabase-customer.js'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -19,8 +19,6 @@ import {
   Star,
   Info,
   ShoppingBag,
-  CreditCard,
-  QrCode,
   CheckCircle2,
   XCircle,
   Loader2,
@@ -137,14 +135,8 @@ export default function SchedulingPage() {
   // Novos estados para abas e gateway de pagamentos
   const [activeTab, setActiveTab] = useState('scheduling') // 'scheduling' | 'orders'
   const [customerOrders, setCustomerOrders] = useState([])
-  const [purchasePaymentMethod, setPurchasePaymentMethod] = useState('online') // 'online' | 'pickup'
-  const [checkoutStep, setCheckoutStep] = useState('select_method') // 'select_method' | 'online_form' | 'online_processing' | 'success'
-  const [onlinePaymentType, setOnlinePaymentType] = useState('credit_card') // 'credit_card' | 'pix'
-  const [cardName, setCardName] = useState('')
-  const [cardNumber, setCardNumber] = useState('')
-  const [cardExpiry, setCardExpiry] = useState('')
-  const [cardCvv, setCardCvv] = useState('')
-  const [pixCopied, setPixCopied] = useState(false)
+  // Sem gateway de pagamento integrado, o único fluxo real é reservar e pagar na retirada.
+  const [checkoutStep, setCheckoutStep] = useState('select_method') // 'select_method' | 'success'
   const [currentYear, setCurrentYear] = useState(2026)
 
   // Estados: Meus Agendamentos
@@ -166,8 +158,6 @@ export default function SchedulingPage() {
     setCurrentYear(new Date().getFullYear())
   }, [])
 
-  const paymentTimerRef = useRef(null)
-  const pixTimerRef = useRef(null)
 
   useEffect(() => {
     let isMounted = true
@@ -310,15 +300,11 @@ export default function SchedulingPage() {
         isMounted = false
         supabase.removeChannel(channel)
         window.removeEventListener('focus', onFocus)
-        if (paymentTimerRef.current) clearTimeout(paymentTimerRef.current)
-        if (pixTimerRef.current) clearTimeout(pixTimerRef.current)
       }
     }
 
     return () => {
       isMounted = false
-      if (paymentTimerRef.current) clearTimeout(paymentTimerRef.current)
-      if (pixTimerRef.current) clearTimeout(pixTimerRef.current)
     }
   }, [slug])
 
@@ -538,9 +524,8 @@ export default function SchedulingPage() {
     setPurchaseSaving(true)
     setPurchaseError('')
 
-    const isOnline = purchasePaymentMethod === 'online'
-    const statusPayment = isOnline ? 'paid' : 'pending'
-
+    // O pedido sempre nasce pendente: quem marca como pago é a barbearia, no
+    // painel, quando recebe na retirada. O banco recusa qualquer outro valor.
     const payload = {
       customer_id: customer.id,
       barbershop_id: shop.id,
@@ -548,8 +533,8 @@ export default function SchedulingPage() {
       quantity: purchaseQuantity,
       price_at_purchase: selectedProduct.price,
       status: 'pending',
-      payment_method: purchasePaymentMethod,
-      payment_status: statusPayment
+      payment_method: 'pickup',
+      payment_status: 'pending'
     }
 
     try {
@@ -575,25 +560,6 @@ export default function SchedulingPage() {
       setPurchaseError('Erro ao registrar pedido: ' + err.message)
       setPurchaseSaving(false)
     }
-  }
-
-  const handleStartOnlinePayment = () => {
-    if (onlinePaymentType === 'credit_card') {
-      if (!cardName.trim() || !cardNumber.trim() || !cardExpiry.trim() || !cardCvv.trim()) {
-        setPurchaseError('Por favor, preencha todos os campos do cartão.')
-        return
-      }
-    }
-    
-    setCheckoutStep('online_processing')
-    setPurchaseError('')
-    
-    if (paymentTimerRef.current) {
-      clearTimeout(paymentTimerRef.current)
-    }
-    paymentTimerRef.current = setTimeout(() => {
-      handlePurchaseProduct()
-    }, 1500)
   }
 
   const handleConfirmPickup = () => {
@@ -1391,14 +1357,7 @@ export default function SchedulingPage() {
                           setPurchaseQuantity(1)
                           setPurchaseSuccess(false)
                           setPurchaseError('')
-                          setPurchasePaymentMethod('online')
                           setCheckoutStep('select_method')
-                          setOnlinePaymentType('credit_card')
-                          setCardName('')
-                          setCardNumber('')
-                          setCardExpiry('')
-                          setCardCvv('')
-                          setPixCopied(false)
                         }}
                         className="premium-card-3d group relative rounded-3xl p-5 flex flex-col justify-between shadow-xl cursor-pointer border border-zinc-900 bg-[#0c0c0e]/30"
                       >
@@ -1713,12 +1672,10 @@ export default function SchedulingPage() {
                     </div>
                     <div>
                       <h4 className="text-sm font-extrabold uppercase tracking-widest text-white">
-                        {purchasePaymentMethod === 'online' ? 'Pagamento Aprovado!' : 'Reserva Confirmada!'}
+                        Reserva Confirmada!
                       </h4>
                       <p className="text-zinc-400 text-xs leading-relaxed max-w-xs font-light mt-1.5">
-                        {purchasePaymentMethod === 'online' 
-                          ? 'Seu pagamento foi processado com sucesso pelo gateway de testes.' 
-                          : 'Seu produto foi reservado com sucesso.'}
+                        Seu produto foi reservado com sucesso.
                       </p>
                     </div>
 
@@ -1730,9 +1687,7 @@ export default function SchedulingPage() {
                       <p className="text-zinc-400 text-[10px] leading-normal mt-1 border-t border-zinc-900/60 pt-2.5 flex items-center gap-1.5">
                         <Info size={12} className="text-amber-500 flex-shrink-0" />
                         <span>
-                          {purchasePaymentMethod === 'online' 
-                            ? 'O produto já está pago. Basta retirá-lo.' 
-                            : 'O pagamento do produto deverá ser realizado na retirada.'}
+                          O pagamento do produto deverá ser realizado na retirada.
                         </span>
                       </p>
                     </div>
@@ -1785,35 +1740,11 @@ export default function SchedulingPage() {
                       </div>
                     </div>
 
-                    {/* Seletor de Forma de Pagamento */}
-                    <div className="flex flex-col gap-2">
+                    {/* Forma de Pagamento */}
+                    <div className="p-3.5 rounded-2xl border border-zinc-900 bg-zinc-950/20 flex flex-col gap-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Forma de Pagamento</span>
-                      
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          onClick={() => setPurchasePaymentMethod('online')}
-                          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
-                            purchasePaymentMethod === 'online'
-                              ? 'border-amber-500 bg-amber-500/[0.02] shadow-[0_0_12px_rgba(245,158,11,0.06)]'
-                              : 'border-zinc-900 bg-zinc-950/20 hover:border-zinc-800'
-                          }`}
-                        >
-                          <span className={`text-[10px] font-bold ${purchasePaymentMethod === 'online' ? 'text-amber-500' : 'text-white'}`}>Pagar Online</span>
-                          <span className="text-[8px] text-zinc-550 leading-normal">Cartão / Pix via Gateway</span>
-                        </button>
-                        
-                        <button
-                          onClick={() => setPurchasePaymentMethod('pickup')}
-                          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer flex flex-col gap-1 ${
-                            purchasePaymentMethod === 'pickup'
-                              ? 'border-amber-500 bg-amber-500/[0.02] shadow-[0_0_12px_rgba(245,158,11,0.06)]'
-                              : 'border-zinc-900 bg-zinc-950/20 hover:border-zinc-800'
-                          }`}
-                        >
-                          <span className={`text-[10px] font-bold ${purchasePaymentMethod === 'pickup' ? 'text-amber-500' : 'text-white'}`}>Na Retirada</span>
-                          <span className="text-[8px] text-zinc-550 leading-normal">Dinheiro / Pix / Cartão</span>
-                        </button>
-                      </div>
+                      <span className="text-[10px] font-bold text-white">Na retirada</span>
+                      <span className="text-[8px] text-zinc-550 leading-normal">Dinheiro, Pix ou cartão, direto na barbearia</span>
                     </div>
 
                     {/* Aviso Obrigatório */}
@@ -1824,6 +1755,10 @@ export default function SchedulingPage() {
                       </span>
                     </div>
 
+                    {purchaseError && (
+                      <p className="text-[11px] text-red-400 leading-relaxed">{purchaseError}</p>
+                    )}
+
                     {/* Rodapé do Modal */}
                     <div className="border-t border-zinc-900 pt-4 flex items-center justify-between flex-wrap gap-4 mt-1">
                       <div>
@@ -1832,17 +1767,8 @@ export default function SchedulingPage() {
                           R$ {(Number(selectedProduct.price) * purchaseQuantity).toFixed(2)}
                         </span>
                       </div>
-                      
-                      {purchasePaymentMethod === 'online' ? (
-                        <button
-                          onClick={() => setCheckoutStep('online_form')}
-                          className="px-6 py-3.5 rounded-full text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.15)] flex items-center gap-1"
-                        >
-                          <span>Pagar Online</span>
-                          <ArrowRight size={12} className="stroke-[2.5px]" />
-                        </button>
-                      ) : (
-                        <button
+
+                      <button
                           onClick={handleConfirmPickup}
                           disabled={purchaseSaving}
                           className="px-6 py-3.5 rounded-full text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.15)] flex items-center gap-1 disabled:opacity-50"
@@ -1856,230 +1782,10 @@ export default function SchedulingPage() {
                             </>
                           )}
                         </button>
-                      )}
                     </div>
                   </div>
                 )}
 
-                {/* STEP 2: ONLINE FORM */}
-                {checkoutStep === 'online_form' && (
-                  <div className="flex flex-col gap-4">
-                    {/* Botão de Voltar */}
-                    <button
-                      onClick={() => { setCheckoutStep('select_method'); setPurchaseError('') }}
-                      className="text-left text-[10px] text-zinc-500 hover:text-white transition-colors cursor-pointer w-fit"
-                    >
-                      &larr; Voltar para opções
-                    </button>
-
-                    {/* Abas de Pagamento: Cartão vs Pix */}
-                    <div className="flex bg-zinc-950 border border-zinc-900 rounded-2xl p-1">
-                      <button
-                        type="button"
-                        onClick={() => { setOnlinePaymentType('credit_card'); setPurchaseError('') }}
-                        className={`flex-1 py-2 rounded-xl text-center text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                          onlinePaymentType === 'credit_card'
-                            ? 'bg-zinc-900 text-amber-500 shadow-sm border border-zinc-800'
-                            : 'text-zinc-500 hover:text-zinc-350'
-                        }`}
-                      >
-                        <CreditCard size={12} />
-                        <span>Cartão de Crédito</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setOnlinePaymentType('pix'); setPurchaseError('') }}
-                        className={`flex-1 py-2 rounded-xl text-center text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                          onlinePaymentType === 'pix'
-                            ? 'bg-zinc-900 text-amber-500 shadow-sm border border-zinc-800'
-                            : 'text-zinc-500 hover:text-zinc-350'
-                        }`}
-                      >
-                        <QrCode size={12} />
-                        <span>Pix</span>
-                      </button>
-                    </div>
-
-                    {purchaseError && (
-                      <div className="p-3 bg-red-955/20 border border-red-900/40 text-red-400 rounded-xl text-[10px]">
-                        {purchaseError}
-                      </div>
-                    )}
-
-                    {/* FORMULÁRIO DO CARTÃO DE CRÉDITO */}
-                    {onlinePaymentType === 'credit_card' && (
-                      <div className="flex flex-col gap-3.5">
-                        <div className="flex flex-col gap-1.5">
-                          <label className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Nome no Cartão</label>
-                          <input
-                            type="text"
-                            placeholder="Ex: João P Silva"
-                            value={cardName}
-                            onChange={(e) => setCardName(e.target.value)}
-                            className="px-4 py-3 bg-zinc-950/40 border border-zinc-900 rounded-xl focus:border-amber-500/80 focus:outline-none text-xs text-white"
-                          />
-                        </div>
-
-                        <div className="flex flex-col gap-1.5">
-                          <label className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Número do Cartão</label>
-                          <input
-                            type="text"
-                            placeholder="4000 1234 5678 9010"
-                            maxLength={19}
-                            value={cardNumber}
-                            onChange={(e) => {
-                              const v = e.target.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
-                              setCardNumber(v);
-                            }}
-                            className="px-4 py-3 bg-zinc-950/40 border border-zinc-900 rounded-xl focus:border-amber-500/80 focus:outline-none text-xs text-white font-mono"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="flex flex-col gap-1.5">
-                            <label className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Validade</label>
-                            <input
-                              type="text"
-                              placeholder="MM/AA"
-                              maxLength={5}
-                              value={cardExpiry}
-                              onChange={(e) => {
-                                let v = e.target.value.replace(/\D/g, '');
-                                if (v.length > 2) v = v.substring(0, 2) + '/' + v.substring(2, 4);
-                                setCardExpiry(v);
-                              }}
-                              className="px-4 py-3 bg-zinc-950/40 border border-zinc-900 rounded-xl focus:border-amber-500/80 focus:outline-none text-xs text-white font-mono"
-                            />
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            <label className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">CVV</label>
-                            <input
-                              type="text"
-                              placeholder="123"
-                              maxLength={4}
-                              value={cardCvv}
-                              onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, ''))}
-                              className="px-4 py-3 bg-zinc-950/40 border border-zinc-900 rounded-xl focus:border-amber-500/80 focus:outline-none text-xs text-white font-mono"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="text-[10px] text-zinc-550 leading-normal flex items-start gap-1.5 mt-1">
-                          <ShieldCheck size={12} className="text-emerald-500 flex-shrink-0 mt-0.5" />
-                          <span>Conexão segura SSL de testes. Seus dados estão simulados localmente de forma segura.</span>
-                        </div>
-
-                        {/* Botão de confirmação de pagamento */}
-                        <button
-                          type="button"
-                          onClick={handleStartOnlinePayment}
-                          className="mt-2 w-full py-3.5 rounded-full text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.15)] flex items-center justify-center gap-1.5"
-                        >
-                          <CheckCircle2 size={13} className="stroke-[2.5px]" />
-                          <span>Pagar R$ {(Number(selectedProduct.price) * purchaseQuantity).toFixed(2)}</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {/* MOCK DE PIX COPIA E COLA */}
-                    {onlinePaymentType === 'pix' && (
-                      <div className="flex flex-col gap-4 items-center py-2">
-                        {/* QR Code Simulado Premium */}
-                        <div className="p-3 bg-white rounded-3xl border border-zinc-200 shadow-md relative overflow-hidden flex flex-col items-center justify-center">
-                          <svg width="140" height="140" viewBox="0 0 100 100" className="text-black fill-current">
-                            <rect x="0" y="0" width="25" height="25" />
-                            <rect x="5" y="5" width="15" height="15" fill="white" />
-                            <rect x="8" y="8" width="9" height="9" />
-                            
-                            <rect x="75" y="0" width="25" height="25" />
-                            <rect x="80" y="5" width="15" height="15" fill="white" />
-                            <rect x="83" y="8" width="9" height="9" />
-                            
-                            <rect x="0" y="75" width="25" height="25" />
-                            <rect x="5" y="80" width="15" height="15" fill="white" />
-                            <rect x="8" y="83" width="9" height="9" />
-                            
-                            <rect x="30" y="5" width="8" height="8" />
-                            <rect x="45" y="2" width="6" height="6" />
-                            <rect x="55" y="8" width="12" height="6" />
-                            <rect x="35" y="20" width="10" height="10" />
-                            <rect x="50" y="22" width="15" height="6" />
-                            <rect x="68" y="25" width="6" height="14" />
-                            <rect x="30" y="35" width="12" height="12" />
-                            <rect x="48" y="38" width="8" height="8" />
-                            <rect x="60" y="45" width="14" height="14" />
-                            <rect x="10" y="35" width="8" height="14" />
-                            <rect x="15" y="55" width="16" height="8" />
-                            <rect x="0" y="65" width="8" height="6" />
-                            <rect x="35" y="55" width="10" height="10" />
-                            <rect x="48" y="62" width="18" height="10" />
-                            <rect x="30" y="72" width="8" height="18" />
-                            <rect x="72" y="72" width="12" height="12" />
-                            <rect x="88" y="72" width="8" height="8" />
-                            <rect x="75" y="88" width="22" height="8" />
-                          </svg>
-                          
-                          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-2 py-0.5 border border-zinc-200 rounded-lg text-[9px] font-bold text-teal-600 tracking-wider">
-                            PIX
-                          </div>
-                        </div>
-
-                        <div className="text-center">
-                          <p className="text-xs text-white font-bold">Escaneie o código QR acima</p>
-                          <p className="text-[10px] text-zinc-550 mt-1 max-w-xs leading-normal font-sans">
-                            Ou copie o código copia e cola abaixo para realizar o pagamento no aplicativo do seu banco.
-                          </p>
-                        </div>
-
-                        {/* Copia e Cola */}
-                        <div className="w-full bg-[#0c0c0e]/60 border border-zinc-900 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                          <span className="text-[9px] font-mono text-zinc-400 select-all truncate max-w-[280px]">
-                            00020101021226830014br.gov.bcb.pix256132026barber-gold-studio-purchase-test-payload
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (typeof window !== 'undefined') {
-                                navigator.clipboard.writeText('00020101021226830014br.gov.bcb.pix256132026barber-gold-studio-purchase-test-payload');
-                                if (pixTimerRef.current) {
-                                  clearTimeout(pixTimerRef.current);
-                                }
-                                setPixCopied(true);
-                                pixTimerRef.current = setTimeout(() => setPixCopied(false), 2000);
-                              }
-                            }}
-                            className="p-2 bg-zinc-900 border border-zinc-800 text-zinc-455 hover:text-white rounded-xl transition-colors cursor-pointer flex-shrink-0"
-                            title="Copiar Código"
-                          >
-                            {pixCopied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={handleStartOnlinePayment}
-                          className="w-full py-3.5 rounded-full text-xs font-bold text-black bg-gradient-to-r from-amber-500 to-yellow-500 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer shadow-[0_0_15px_rgba(245,158,11,0.15)] flex items-center justify-center gap-1.5"
-                        >
-                          <CheckCircle2 size={13} className="stroke-[2.5px]" />
-                          <span>Já fiz o pagamento / Confirmar</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* STEP 3: ONLINE PROCESSING */}
-                {checkoutStep === 'online_processing' && (
-                  <div className="flex flex-col items-center justify-center py-16 text-center gap-4">
-                    <Loader2 className="w-10 h-10 animate-spin text-amber-500" />
-                    <div>
-                      <h4 className="text-sm font-extrabold uppercase tracking-widest text-white">Processando Transação</h4>
-                      <p className="text-zinc-550 text-xs font-light max-w-xs mt-1.5 leading-relaxed font-sans">
-                        Conectando com o gateway de pagamentos seguro e validando transação...
-                      </p>
-                    </div>
-                  </div>
-                )}
               </motion.div>
             </motion.div>
           )}

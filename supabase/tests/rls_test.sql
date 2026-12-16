@@ -15,7 +15,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c2', 'cliente2@test');
 
 insert into public.barbershops (id, name, slug, user_id, plan) values
-  ('10000000-0000-0000-0000-00000000000a', 'Shop A', 'shopa', '00000000-0000-0000-0000-0000000000a1', 'starter'),
+  ('10000000-0000-0000-0000-00000000000a', 'Shop A', 'shopa', '00000000-0000-0000-0000-0000000000a1', 'studio'),
   ('10000000-0000-0000-0000-00000000000b', 'Shop B', 'shopb', '00000000-0000-0000-0000-0000000000b1', 'starter');
 
 insert into public.barbers (id, barbershop_id, name, full_name, cpf, address, active) values
@@ -166,10 +166,62 @@ select pg_temp.check((select count(*) from public.appointments) = 0, 'outro dono
 select pg_temp.check((select count(*) from public.customers) = 0, 'outro dono nao le clientes da A');
 select pg_temp.check((select count(*) from public.barbers) = 1, 'outro dono le so os proprios barbeiros');
 delete from storage.objects where name like '10000000-0000-0000-0000-00000000000a/%';
-update public.barbershops set plan = 'studio' where id = '10000000-0000-0000-0000-00000000000a';
+update public.barbershops set name = 'Invadida' where id = '10000000-0000-0000-0000-00000000000a';
 reset role;
 select pg_temp.check((select count(*) from storage.objects where name like '10000000-0000-0000-0000-00000000000a/%') = 1, 'outro dono nao apaga fotos da A');
-select pg_temp.check((select plan from public.barbershops where id = '10000000-0000-0000-0000-00000000000a') = 'starter', 'outro dono nao altera barbearia da A');
+select pg_temp.check((select name from public.barbershops where id = '10000000-0000-0000-0000-00000000000a') = 'Shop A', 'outro dono nao altera barbearia da A');
+rollback;
+
+-- ---------------------------------------------------------------------------
+-- Fase 2: plano da barbearia, limites do plano e pagamentos
+-- ---------------------------------------------------------------------------
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000b1';
+select pg_temp.expect_denied($$update public.barbershops set plan = 'studio' where id = '10000000-0000-0000-0000-00000000000b'$$, 'dono nao troca o proprio plano');
+update public.barbershops set name = 'Shop B Nova', phone = '1133334444' where id = '10000000-0000-0000-0000-00000000000b';
+select pg_temp.check((select name from public.barbershops where id = '10000000-0000-0000-0000-00000000000b') = 'Shop B Nova', 'dono edita nome e telefone da barbearia');
+-- Starter: ate 2 barbeiros ativos (a B ja tem 1)
+insert into public.barbers (id, barbershop_id, name) values ('20000000-0000-0000-0000-0000000000b2', '10000000-0000-0000-0000-00000000000b', 'Segundo');
+select pg_temp.check(true, 'starter cria o 2o barbeiro');
+select pg_temp.expect_denied($$insert into public.barbers (barbershop_id, name) values ('10000000-0000-0000-0000-00000000000b', 'Terceiro')$$, 'starter nao cria o 3o barbeiro ativo');
+insert into public.barbers (id, barbershop_id, name, active) values ('20000000-0000-0000-0000-0000000000b3', '10000000-0000-0000-0000-00000000000b', 'Reserva', false);
+select pg_temp.check(true, 'starter cria barbeiro inativo alem do limite');
+select pg_temp.expect_denied($$update public.barbers set active = true where id = '20000000-0000-0000-0000-0000000000b3'$$, 'starter nao reativa barbeiro alem do limite');
+update public.barbers set full_name = 'Segundo Silva' where id = '20000000-0000-0000-0000-0000000000b2';
+select pg_temp.check(true, 'starter edita barbeiro ativo no limite');
+-- Starter: ate 5 servicos (a B ja tem 1)
+insert into public.services (barbershop_id, name, price) select '10000000-0000-0000-0000-00000000000b', 'S' || g, 10 from generate_series(2, 5) g;
+select pg_temp.check((select count(*) from public.services where barbershop_id = '10000000-0000-0000-0000-00000000000b') = 5, 'starter cria ate 5 servicos');
+select pg_temp.expect_denied($$insert into public.services (barbershop_id, name, price) values ('10000000-0000-0000-0000-00000000000b', 'S6', 10)$$, 'starter nao cria o 6o servico');
+select pg_temp.expect_denied($$insert into public.products (barbershop_id, name, brand, volume_ml, price, description, photo_url) values ('10000000-0000-0000-0000-00000000000b', 'P', 'X', 1, 1, 'd', 'u')$$, 'starter nao vende produtos');
+select pg_temp.expect_denied($$insert into public.plans (barbershop_id, name, price) values ('10000000-0000-0000-0000-00000000000b', 'VIP', 50)$$, 'starter nao cria plano para clientes');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+insert into public.barbers (barbershop_id, name) select '10000000-0000-0000-0000-00000000000a', 'B' || g from generate_series(1, 6) g;
+select pg_temp.check(true, 'studio cria barbeiros sem limite');
+insert into public.plans (barbershop_id, name, price) values ('10000000-0000-0000-0000-00000000000a', 'VIP', 150);
+select pg_temp.check(true, 'studio cria plano para clientes');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select pg_temp.expect_denied($$insert into public.barbershops (name, user_id, slug, plan) values ('Outra', '00000000-0000-0000-0000-0000000000a1', 'outra', 'studio')$$, 'cadastro nao escolhe o plano');
+insert into public.barbershops (name, user_id, slug) values ('Outra', '00000000-0000-0000-0000-0000000000a1', 'outra');
+reset role;
+select pg_temp.check((select plan from public.barbershops where slug = 'outra') = 'starter', 'barbearia nova nasce no starter');
+rollback;
+
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
+select pg_temp.expect_denied($$insert into public.product_sales (customer_id, barbershop_id, product_id, quantity, price_at_purchase, payment_method, payment_status) values ('40000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-00000000000a', '60000000-0000-0000-0000-00000000000a', 1, 40.00, 'online', 'paid')$$, 'cliente nao grava pedido como pago');
+select pg_temp.expect_denied($$insert into public.subscriptions (customer_id, barbershop_id, plan_name, price, status) values ('40000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-00000000000a', 'Mensal', 1, 'pending')$$, 'cliente nao escolhe o preco da assinatura');
+select pg_temp.expect_denied($$insert into public.subscriptions (customer_id, barbershop_id, plan_name, price, status) values ('40000000-0000-0000-0000-0000000000c1', '10000000-0000-0000-0000-00000000000a', 'Rascunho', 80, 'pending')$$, 'cliente nao assina plano inativo');
 rollback;
 
 \echo 'Todos os testes de RLS passaram.'

@@ -25,6 +25,7 @@ import {
 import KPICard from '../components/dashboard/KPICard'
 import AnalyticsChart from '../components/dashboard/AnalyticsChart'
 import AnimatedCounter from '../components/dashboard/AnimatedCounter'
+import { getPlanFeatures } from '../../lib/plan-features.js'
 
 // --- HELPER: GENERATE SPARKLINE POINTS ---
 function getSparklinePoints(dataArray) {
@@ -423,11 +424,11 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {/* ALERTA PLANO BASIC */}
-        {barbershop?.plan === 'basic' && (
+        {/* ALERTA PLANO STARTER */}
+        {barbershop?.plan === 'starter' && (
           <div className="bg-gradient-to-r from-amber-500/5 via-amber-500/10 to-transparent border border-amber-500/20 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
             <p className="text-xs text-amber-500 font-medium">
-              Seu plano **Básico** atual permite até 3 serviços cadastrados. Faça o upgrade agora para ter recursos ilimitados!
+              Seu plano Starter permite até {getPlanFeatures('starter').maxBarbers} barbeiros e {getPlanFeatures('starter').maxServices} serviços. Faça o upgrade para ter mais recursos.
             </p>
             <Link 
               href="/#plans" 

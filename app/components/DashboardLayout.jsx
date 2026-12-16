@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter, usePathname } from 'next/navigation'
 import { useState, useEffect, createContext, useContext } from 'react'
 import { supabaseBarber as supabase } from '../../lib/supabase-barber.js'
+import { getPlanFeatures } from '../../lib/plan-features.js'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   LayoutDashboard, 
@@ -314,7 +315,7 @@ export default function DashboardLayout({ children }) {
                         {barbershop?.name || 'Carregando...'}
                       </p>
                       <p className={`text-[10px] font-mono tracking-wider uppercase leading-none mt-0.5 ${styles.profileFooterPlan}`}>
-                        Plano {barbershop?.plan === 'studio' || barbershop?.plan === 'premium' ? 'Studio' : barbershop?.plan === 'pro' || barbershop?.plan === 'plus' ? 'Pro' : 'Starter'}
+                        Plano {getPlanFeatures(barbershop?.plan).label}
                       </p>
                     </div>
                   )}
@@ -595,7 +596,7 @@ export default function DashboardLayout({ children }) {
                         {barbershop?.name || 'Minha Barbearia'}
                       </p>
                       <p className={`text-[10px] mt-0.5 ${styles.profileFooterPlan}`}>
-                        Plano {barbershop?.plan === 'studio' || barbershop?.plan === 'premium' ? 'Studio' : barbershop?.plan === 'pro' || barbershop?.plan === 'plus' ? 'Pro' : 'Starter'}
+                        Plano {getPlanFeatures(barbershop?.plan).label}
                       </p>
                     </div>
                   </Link>
